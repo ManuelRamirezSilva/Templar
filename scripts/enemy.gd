@@ -2,7 +2,7 @@ extends CharacterBody2D
 
 const SPEED := 70.0
 const GRAVITY := 1400.0
-const CONTACT_DAMAGE := 1
+const MAX_HEALTH := 2
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var think_timer: Timer = $ThinkTimer
@@ -10,6 +10,7 @@ const CONTACT_DAMAGE := 1
 
 var dir := 0.0  # -1, 0, or 1
 var dead := false
+var health := MAX_HEALTH
 
 
 func _ready() -> void:
@@ -51,6 +52,19 @@ func _pick_move() -> void:
 func _on_touch_player(body: Node) -> void:
 	if not dead and body.has_method("take_damage"):
 		body.take_damage()
+
+
+func hit() -> void:
+	if dead:
+		return
+	health -= 1
+	if health <= 0:
+		die()
+		return
+	# took a hit but survived — flash red
+	modulate = Color(1, 0.4, 0.4)
+	var tw := create_tween()
+	tw.tween_property(self, "modulate", Color.WHITE, 0.25)
 
 
 func die() -> void:
