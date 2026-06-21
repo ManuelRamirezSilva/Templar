@@ -8,6 +8,7 @@ const INVINCIBLE_TIME := 1.0
 const STAGGER_TIME := 0.3
 const JUMP_WINDUP := 0.1        # jump anim plays this long before liftoff
 const KNOCKBACK := Vector2(260, -260)
+const FALL_LIMIT := 1400.0      # past this depth you fell into a pit -> respawn
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var hitbox: Area2D = $Hitbox
@@ -32,6 +33,11 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y += GRAVITY * delta
+
+	# fell off the world into a pit -> die / respawn
+	if not dead and position.y > FALL_LIMIT:
+		_die()
+		return
 
 	_tick_invincibility(delta)
 
@@ -59,7 +65,8 @@ func _physics_process(delta: float) -> void:
 		_start_attack()
 
 	var dir := Input.get_axis("move_left", "move_right")
-	if attacking:
+	# a ground attack roots you; an air attack keeps your forward momentum
+	if attacking and is_on_floor():
 		velocity.x = move_toward(velocity.x, 0, SPEED)
 	else:
 		velocity.x = dir * SPEED
@@ -114,6 +121,11 @@ func take_damage() -> void:
 		return
 	health -= 1
 	_update_hud()
+	# a hit cancels any in-progress attack, else `attacking` stays stuck true
+	# (its anim never finishes) and locks horizontal movement afterwards
+	attacking = false
+	hitbox.monitoring = false
+	jump_windup_t = 0.0
 	velocity = Vector2(KNOCKBACK.x * (1.0 if sprite.flip_h else -1.0), KNOCKBACK.y)
 	if health <= 0:
 		_die()

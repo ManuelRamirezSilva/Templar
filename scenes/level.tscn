@@ -1,26 +1,161 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=21 format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/background.tscn" id="bg"]
 [ext_resource type="PackedScene" path="res://scenes/terrain.tscn" id="tiles"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
 [ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="enemy"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Tree.png" id="tree"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_ChoppedTree.png" id="chopped"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_LoneTrunk.png" id="trunk"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Bush.png" id="bush"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Flower_1.png" id="flower1"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Flower_2.png" id="flower2"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Flower_3.png" id="flower3"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Stone_1.png" id="stone1"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Stone_3.png" id="stone3"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_TallGrass_1.png" id="tall1"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_TallGrass_2.png" id="tall2"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_GrassUp.png" id="grassup"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Entry_1.png" id="entry1"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Entry_2.png" id="entry2"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Entry_3.png" id="entry3"]
 
 [node name="Level" type="Node2D"]
 
-[node name="Background" type="ColorRect" parent="."]
-z_index = -10
+[node name="Background" parent="." instance=ExtResource("bg")]
+
+[node name="Abyss" type="ColorRect" parent="."]
+z_index = -5
 offset_left = -400.0
-offset_top = -500.0
-offset_right = 3400.0
-offset_bottom = 900.0
-color = Color(0.42, 0.62, 0.85, 1)
+offset_top = 700.0
+offset_right = 2400.0
+offset_bottom = 2400.0
+color = Color(0.05, 0.03, 0.09, 1)
 
 [node name="Terrain" parent="." instance=ExtResource("tiles")]
+
+[node name="Props" type="Node2D" parent="."]
+z_index = -1
+
+[node name="SaveDoor" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(72, 432)
+texture = ExtResource("entry1")
+
+[node name="Tree1" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(120, 360)
+texture = ExtResource("tree")
+
+[node name="Bush1" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(216, 456)
+texture = ExtResource("bush")
+
+[node name="Flower1" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(264, 456)
+texture = ExtResource("flower1")
+
+[node name="Tall1" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(312, 456)
+texture = ExtResource("tall1")
+
+[node name="Flower2" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(360, 456)
+texture = ExtResource("flower2")
+
+[node name="TowerTall" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(384, 456)
+texture = ExtResource("tall2")
+
+[node name="LedgeGrassUp" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(792, 312)
+texture = ExtResource("grassup")
+
+[node name="LedgeBush" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(864, 312)
+texture = ExtResource("bush")
+
+[node name="LedgeFlower" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(936, 312)
+texture = ExtResource("flower1")
+
+[node name="RewardShrine" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(360, 120)
+texture = ExtResource("entry3")
+
+[node name="RewardSparkle" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(408, 132)
+texture = ExtResource("flower3")
+
+[node name="ArenaChopped" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1656, 264)
+texture = ExtResource("chopped")
+
+[node name="ArenaStone" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1752, 264)
+texture = ExtResource("stone3")
+
+[node name="ArenaTrunk" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1848, 264)
+texture = ExtResource("trunk")
+
+[node name="ArenaStone2" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1944, 264)
+texture = ExtResource("stone1")
+
+[node name="ArenaTall" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1992, 264)
+texture = ExtResource("tall2")
+
+[node name="ExitDoor" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(2040, 240)
+texture = ExtResource("entry2")
 
 [node name="Player" parent="." instance=ExtResource("player")]
 position = Vector2(150, 440)
 
 [node name="Slime1" parent="." instance=ExtResource("enemy")]
-position = Vector2(640, 440)
+position = Vector2(320, 440)
 
 [node name="Slime2" parent="." instance=ExtResource("enemy")]
+position = Vector2(864, 308)
+
+[node name="Slime3" parent="." instance=ExtResource("enemy")]
 position = Vector2(1700, 250)
+
+[node name="Slime4" parent="." instance=ExtResource("enemy")]
+position = Vector2(1900, 250)

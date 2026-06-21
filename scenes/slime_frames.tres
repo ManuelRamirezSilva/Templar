@@ -1,8 +1,24 @@
-[gd_resource type="SpriteFrames" load_steps=20 format=3 uid="uid://bslime00000001"]
+[gd_resource type="SpriteFrames" format=3 uid="uid://cc7bqa2qoem53"]
 
-[ext_resource type="Texture2D" path="res://assets/characters/Characters(100x100)/Slime/Slime/Slime-Idle.png" id="0_idle"]
-[ext_resource type="Texture2D" path="res://assets/characters/Characters(100x100)/Slime/Slime/Slime-Walk.png" id="1_walk"]
-[ext_resource type="Texture2D" path="res://assets/characters/Characters(100x100)/Slime/Slime/Slime-Death.png" id="2_death"]
+[ext_resource type="Texture2D" uid="uid://b0honfe2ik38c" path="res://assets/characters/Characters(100x100)/Slime/Slime/Slime-Idle.png" id="0_idle"]
+[ext_resource type="Texture2D" uid="uid://8ixt7qjvogbe" path="res://assets/characters/Characters(100x100)/Slime/Slime/Slime-Walk.png" id="1_walk"]
+[ext_resource type="Texture2D" uid="uid://dk6wmuneqpq7r" path="res://assets/characters/Characters(100x100)/Slime/Slime/Slime-Death.png" id="2_death"]
+
+[sub_resource type="AtlasTexture" id="death_0"]
+atlas = ExtResource("2_death")
+region = Rect2(0, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="death_1"]
+atlas = ExtResource("2_death")
+region = Rect2(100, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="death_2"]
+atlas = ExtResource("2_death")
+region = Rect2(200, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="death_3"]
+atlas = ExtResource("2_death")
+region = Rect2(300, 0, 100, 100)
 
 [sub_resource type="AtlasTexture" id="idle_0"]
 atlas = ExtResource("0_idle")
@@ -52,36 +68,68 @@ region = Rect2(400, 0, 100, 100)
 atlas = ExtResource("1_walk")
 region = Rect2(500, 0, 100, 100)
 
-[sub_resource type="AtlasTexture" id="death_0"]
-atlas = ExtResource("2_death")
-region = Rect2(0, 0, 100, 100)
-
-[sub_resource type="AtlasTexture" id="death_1"]
-atlas = ExtResource("2_death")
-region = Rect2(100, 0, 100, 100)
-
-[sub_resource type="AtlasTexture" id="death_2"]
-atlas = ExtResource("2_death")
-region = Rect2(200, 0, 100, 100)
-
-[sub_resource type="AtlasTexture" id="death_3"]
-atlas = ExtResource("2_death")
-region = Rect2(300, 0, 100, 100)
-
 [resource]
 animations = [{
-"frames": [{"duration": 1.0, "texture": SubResource("idle_0")}, {"duration": 1.0, "texture": SubResource("idle_1")}, {"duration": 1.0, "texture": SubResource("idle_2")}, {"duration": 1.0, "texture": SubResource("idle_3")}, {"duration": 1.0, "texture": SubResource("idle_4")}, {"duration": 1.0, "texture": SubResource("idle_5")}],
-"loop": true,
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("death_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("death_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("death_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("death_3")
+}],
+"loop": 0,
+"name": &"death",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("idle_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("idle_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("idle_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("idle_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("idle_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("idle_5")
+}],
+"loop": 1,
 "name": &"idle",
 "speed": 8.0
 }, {
-"frames": [{"duration": 1.0, "texture": SubResource("walk_0")}, {"duration": 1.0, "texture": SubResource("walk_1")}, {"duration": 1.0, "texture": SubResource("walk_2")}, {"duration": 1.0, "texture": SubResource("walk_3")}, {"duration": 1.0, "texture": SubResource("walk_4")}, {"duration": 1.0, "texture": SubResource("walk_5")}],
-"loop": true,
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("walk_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("walk_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("walk_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("walk_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("walk_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("walk_5")
+}],
+"loop": 1,
 "name": &"walk",
 "speed": 10.0
-}, {
-"frames": [{"duration": 1.0, "texture": SubResource("death_0")}, {"duration": 1.0, "texture": SubResource("death_1")}, {"duration": 1.0, "texture": SubResource("death_2")}, {"duration": 1.0, "texture": SubResource("death_3")}],
-"loop": false,
-"name": &"death",
-"speed": 8.0
 }]
