@@ -9,6 +9,10 @@ const STAGGER_TIME := 0.3
 const JUMP_WINDUP := 0.1        # jump anim plays this long before liftoff
 const KNOCKBACK := Vector2(260, -260)
 const FALL_LIMIT := 1400.0      # past this depth you fell into a pit -> respawn
+const MAX_AIR_JUMPS := 1        # extra mid-air jumps (1 = double jump)
+const DASH_SPEED := 900.0
+const DASH_TIME := 0.18         # ponytail: dash feel — tune DASH_* in-engine
+const DASH_COOLDOWN := 0.5
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var hitbox: Area2D = $Hitbox
@@ -21,9 +25,18 @@ var stagger_t := 0.0
 var invincible_t := 0.0
 var jump_windup_t := 0.0
 var blink_t := 0.0
+var air_jumps_left := 0
+var dash_t := 0.0
+var dash_cd_t := 0.0
+var dash_dir := 1.0
+var blocking := false
+var combo_step := 0          # 0 idle, 1 attack, 2 attack2, 3 attack3
+var combo_buffer := false    # next combo hit queued during the current swing
+var current_damage := 1
 
 
 func _ready() -> void:
+	add_to_group("player")
 	hitbox.monitoring = false
 	sprite.animation_finished.connect(_on_anim_finished)
 	hitbox.body_entered.connect(_on_hitbox_body_entered)
@@ -31,7 +44,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not is_on_floor():
+	if is_on_floor():
+		air_jumps_left = MAX_AIR_JUMPS
+	else:
 		velocity.y += GRAVITY * delta
 
 	# fell off the world into a pit -> die / respawn
@@ -52,17 +67,59 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	# wind up the jump: anim plays first, liftoff a beat later
+	if dash_cd_t > 0.0:
+		dash_cd_t -= delta
+
+	# dash: a fixed-duration horizontal burst, gravity suspended
+	if dash_t > 0.0:
+		dash_t -= delta
+		velocity = Vector2(dash_dir * DASH_SPEED, 0.0)
+		move_and_slide()
+		if dash_t <= 0.0:
+			dash_cd_t = DASH_COOLDOWN
+		return
+	if Input.is_action_just_pressed("dash") and dash_cd_t <= 0.0:
+		dash_dir = -1.0 if sprite.flip_h else 1.0
+		var ddir := Input.get_axis("move_left", "move_right")
+		if ddir != 0.0:
+			dash_dir = signf(ddir)
+			sprite.flip_h = ddir < 0.0
+		dash_t = DASH_TIME
+		sprite.play("jump")
+		velocity = Vector2(dash_dir * DASH_SPEED, 0.0)
+		move_and_slide()
+		return
+
+	# block: a rooted defensive stance; negates damage in take_damage()
+	if is_on_floor() and not attacking and Input.is_action_pressed("block"):
+		blocking = true
+		velocity.x = 0.0
+		sprite.play("block")
+		move_and_slide()
+		return
+	blocking = false
+
+	# wind up the ground jump: anim plays first, liftoff a beat later.
+	# in mid-air, spend an air jump instantly (a wind-up airborne feels wrong)
 	if jump_windup_t > 0.0:
 		jump_windup_t -= delta
 		if jump_windup_t <= 0.0 and is_on_floor():
 			velocity.y = JUMP_VELOCITY
-	elif Input.is_action_just_pressed("jump") and is_on_floor():
-		jump_windup_t = JUMP_WINDUP
-		sprite.play("jump")
+	elif Input.is_action_just_pressed("jump"):
+		if is_on_floor():
+			jump_windup_t = JUMP_WINDUP
+			sprite.play("jump")
+		elif air_jumps_left > 0:
+			velocity.y = JUMP_VELOCITY
+			air_jumps_left -= 1
+			sprite.play("jump")
 
-	if Input.is_action_just_pressed("attack") and not attacking:
-		_start_attack()
+	if Input.is_action_just_pressed("attack"):
+		if not attacking:
+			combo_step = 1
+			_do_attack_step()
+		elif combo_step < 3:
+			combo_buffer = true
 
 	var dir := Input.get_axis("move_left", "move_right")
 	# a ground attack roots you; an air attack keeps your forward momentum
@@ -88,16 +145,25 @@ func _tick_invincibility(delta: float) -> void:
 		modulate.a = 1.0
 
 
-func _start_attack() -> void:
+func _do_attack_step() -> void:
+	# combo: step 1 = attack, 2 = attack2, 3 = attack3 (heavier hits)
 	attacking = true
 	hitbox.monitoring = true
-	sprite.play("attack")
+	current_damage = 2 if combo_step == 3 else 1
+	sprite.play("attack" if combo_step == 1 else "attack%d" % combo_step)
 
 
 func _on_anim_finished() -> void:
-	if sprite.animation == "attack":
-		attacking = false
-		hitbox.monitoring = false
+	if sprite.animation in ["attack", "attack2", "attack3"]:
+		if combo_buffer and combo_step < 3:
+			combo_buffer = false
+			combo_step += 1
+			_do_attack_step()
+		else:
+			attacking = false
+			hitbox.monitoring = false
+			combo_step = 0
+			combo_buffer = false
 
 
 func _update_anim(dir: float) -> void:
@@ -113,11 +179,15 @@ func _update_anim(dir: float) -> void:
 
 func _on_hitbox_body_entered(body: Node) -> void:
 	if body.is_in_group("enemy") and body.has_method("hit"):
-		body.hit()
+		body.hit(current_damage)
 
 
 func take_damage() -> void:
 	if invincible_t > 0.0 or dead:
+		return
+	if blocking:
+		# guarded: no damage, just a small shove backward
+		velocity.x = KNOCKBACK.x * 0.3 * (1.0 if sprite.flip_h else -1.0)
 		return
 	health -= 1
 	_update_hud()

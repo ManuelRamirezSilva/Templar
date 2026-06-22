@@ -54,10 +54,10 @@ func _on_touch_player(body: Node) -> void:
 		body.take_damage()
 
 
-func hit() -> void:
+func hit(dmg := 1) -> void:
 	if dead:
 		return
-	health -= 1
+	health -= dmg
 	if health <= 0:
 		die()
 		return

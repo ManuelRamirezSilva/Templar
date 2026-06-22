@@ -6,6 +6,9 @@
 [ext_resource type="Texture2D" uid="uid://b1kell1ys8bil" path="res://assets/characters/Characters(100x100)/Knight/Knight/Knight-Attack01.png" id="3_attack"]
 [ext_resource type="Texture2D" uid="uid://dbik87a6tq7ca" path="res://assets/characters/Characters(100x100)/Knight/Knight/Knight-Hurt.png" id="4_hurt"]
 [ext_resource type="Texture2D" uid="uid://dwryolw0mx64a" path="res://assets/characters/Characters(100x100)/Knight/Knight/Knight-Death.png" id="5_death"]
+[ext_resource type="Texture2D" uid="uid://dmh5pdx1wb5iy" path="res://assets/characters/Characters(100x100)/Knight/Knight/Knight-Block.png" id="6_block"]
+[ext_resource type="Texture2D" uid="uid://eom5ce8utx1t" path="res://assets/characters/Characters(100x100)/Knight/Knight/Knight-Attack02.png" id="7_attack2"]
+[ext_resource type="Texture2D" uid="uid://dp35sxvrjxpg6" path="res://assets/characters/Characters(100x100)/Knight/Knight/Knight-Attack03.png" id="8_attack3"]
 
 [sub_resource type="AtlasTexture" id="attack_0"]
 atlas = ExtResource("3_attack")
@@ -155,6 +158,106 @@ region = Rect2(600, 0, 100, 100)
 atlas = ExtResource("1_walk")
 region = Rect2(700, 0, 100, 100)
 
+[sub_resource type="AtlasTexture" id="block_0"]
+atlas = ExtResource("6_block")
+region = Rect2(0, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="block_1"]
+atlas = ExtResource("6_block")
+region = Rect2(100, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="block_2"]
+atlas = ExtResource("6_block")
+region = Rect2(200, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="block_3"]
+atlas = ExtResource("6_block")
+region = Rect2(300, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk2_0"]
+atlas = ExtResource("7_attack2")
+region = Rect2(0, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk2_1"]
+atlas = ExtResource("7_attack2")
+region = Rect2(100, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk2_2"]
+atlas = ExtResource("7_attack2")
+region = Rect2(200, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk2_3"]
+atlas = ExtResource("7_attack2")
+region = Rect2(300, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk2_4"]
+atlas = ExtResource("7_attack2")
+region = Rect2(400, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk2_5"]
+atlas = ExtResource("7_attack2")
+region = Rect2(500, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk2_6"]
+atlas = ExtResource("7_attack2")
+region = Rect2(600, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk2_7"]
+atlas = ExtResource("7_attack2")
+region = Rect2(700, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk2_8"]
+atlas = ExtResource("7_attack2")
+region = Rect2(800, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk2_9"]
+atlas = ExtResource("7_attack2")
+region = Rect2(900, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_0"]
+atlas = ExtResource("8_attack3")
+region = Rect2(0, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_1"]
+atlas = ExtResource("8_attack3")
+region = Rect2(100, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_2"]
+atlas = ExtResource("8_attack3")
+region = Rect2(200, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_3"]
+atlas = ExtResource("8_attack3")
+region = Rect2(300, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_4"]
+atlas = ExtResource("8_attack3")
+region = Rect2(400, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_5"]
+atlas = ExtResource("8_attack3")
+region = Rect2(500, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_6"]
+atlas = ExtResource("8_attack3")
+region = Rect2(600, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_7"]
+atlas = ExtResource("8_attack3")
+region = Rect2(700, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_8"]
+atlas = ExtResource("8_attack3")
+region = Rect2(800, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_9"]
+atlas = ExtResource("8_attack3")
+region = Rect2(900, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="atk3_10"]
+atlas = ExtResource("8_attack3")
+region = Rect2(1000, 0, 100, 100)
+
 [resource]
 animations = [{
 "frames": [{
@@ -297,4 +400,94 @@ animations = [{
 "loop": 1,
 "name": &"walk",
 "speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("block_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("block_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("block_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("block_3")
+}],
+"loop": 1,
+"name": &"block",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("atk2_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk2_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk2_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk2_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk2_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk2_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk2_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk2_7")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk2_8")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk2_9")
+}],
+"loop": 0,
+"name": &"attack2",
+"speed": 16.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("atk3_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk3_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk3_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk3_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk3_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk3_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk3_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk3_7")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk3_8")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk3_9")
+}, {
+"duration": 1.0,
+"texture": SubResource("atk3_10")
+}],
+"loop": 0,
+"name": &"attack3",
+"speed": 16.0
 }]

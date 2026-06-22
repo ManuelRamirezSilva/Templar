@@ -4,59 +4,97 @@
 
 ---
 
-## Tileset 1: Grassland_Terrain_47Tiles
+## Tileset 1: Grassland_Terrain_47Tiles (main terrain)
 **Godot Source File:** `res://assets/environment/GrassLand/Terrain/Grassland_Terrain_47Tiles.png`
 **Terrain Set ID / Layer:** `0 / Foreground_Terrain`
-**Tile Size:** `16x16` *(Assumed standard)*
 
-### Functional Categories
-* **Walkable Surfaces:** Top row grass tiles, isolated grass platforms.
-* **Walls/Barriers:** Left/Right vertical dirt edges, bottom dirt ceilings.
-* **Background/Empty Space:** The deep navy blue/purple void tiles within enclosed terrain.
-* **Hazards/Special:** N/A in this specific base set.
-
-### Tile Definitions Grid
-*(Note: X, Y coordinates are representative of a standard grid layout where 0,0 is the top-left tile)*
-
-| Tile Atlas Coords (X, Y) | Semantic Name | Visual Description | Usage Context & Rules |
-| :--- | :--- | :--- | :--- |
-| `(1, 0)` | `Grass_Top_Center` | Flat grassy surface over dirt. | Place horizontally to create standard walking paths. |
-| `(0, 0)` | `Grass_Corner_Left` | Grassy surface with a rounded left dirt edge. | Use at the left-facing edge of a raised platform. |
-| `(2, 0)` | `Grass_Corner_Right` | Grassy surface with a rounded right dirt edge. | Use at the right-facing edge of a raised platform. |
-| `(1, 1)` | `Dirt_Body_Center` | Solid brown/purple dirt. | Use to fill the inner mass of the terrain below the grass line. |
-| `(0, 4)` | `Bottom_Corner_Left` | Dirty surface with a rounded left dirt edge. | Use at the left-facing bottom edge of a raised platform. |
-| `(2, 4)` | `Bottom_Corner_Right` | Dirty surface with a rounded right dirt edge. | Use at the right-facing bottom edge of a raised platform. |
-| `(1, 3)` | `Dirt_Ceiling` | Bottom edge of a dirt block facing downward. | Use for overhangs and ceilings above the player's head. |
-| `(5, 1)` | `Inner_Corner_Void` | Deep navy background with internal dirt corners. | Use where terrain carves inward to reveal the deep background void. |
-
-### Autotile / Bitmask Logic
-* **Rule 1:** This is a standard 47-tile "blob" autotile set. The bitmask should be configured to check all 8 neighboring directions (corners and sides) to automatically place the correct grassy tops, dirt walls, and inner corners based on how the designer paints the terrain mass.
+Standard 47-tile blob set — grid layout, tile names, and bitmask logic are shared across all biomes. See [`../tileset_47_structure.md`](../tileset_47_structure.md). The art is grass-on-top, dirt body; nothing biome-specific deviates from the canonical grid.
 
 ---
 
 ## Tileset 2: Grassland_Terrain_ExtraTiles
-**Godot Source File:** `res://tassets/environment/GrassLand/Terrain/Grassland_Terrain_ExtraTiles.png`
+**Godot Source File:** `res://assets/environment/GrassLand/Terrain/Grassland_Terrain_ExtraTiles.png`
 **Terrain Set ID / Layer:** `1 / Foreground_Details_and_Structures`
 **Tile Size:** `16x16`
 
+Non-blob extras — directional/decorative tiles that are *not* part of the 47-tile structure. Sheet is 13 cols × 6 rows; blank cells are unused.
+
 ### Functional Categories
-* **Primary Elements:** Steep slopes, gentle slopes, thin platforms.
-* **Structural Supports:** Wooden bridges, wooden fences, background pillars.
+* **Slopes:** Top and start variants in `[dark inside]` and `[dirt inside]` flavors, plus inner-slope starts and full inner slopes.
+* **Floating platforms:** Top-collision-only left/mid/right, with slope continuations that connect back to grass.
+* **Wood structures:** Bridges (left/mid/right) and T-scaffold/posts that support them.
+* **Walls & interiors:** Grass walls, dark/dirt interior fills, and top dirt-wall + grass-hat caps (paired with grass-start tiles below them).
 
 ### Tile Definitions Grid
 
-| Tile Atlas Coords (X, Y) | Semantic Name | Visual Description | Usage Context & Rules |
-| :--- | :--- | :--- | :--- |
-| `(0, 0)` | `Steep_Slope_Left` | 45-degree grassy incline facing left. | Place to create steep hills. Must connect smoothly to flat grass tiles at the top and bottom. |
-| `(3, 0)` | `Gentle_Slope_Left` | 22.5-degree (half-height) grassy incline. | Use in pairs to create long, gradual ascents. |
-| `(2, 3)` | `Floating_Platform` | Thin dirt tile with grass on top and dirt underneath. | Place in mid-air for jumping puzzles where full terrain blocks are too bulky. |
-| `(0, 6)` | `Wooden_Bridge_Center` | Horizontal wooden planks bound by rope. | Place horizontally over gaps or voids to create non-terrain walkways. |
-| `(3, 6)` | `Wooden_Pillar` | Vertical wooden support beam. | Place beneath bridges or floating platforms to ground them visually to the terrain below. |
-| `(7, 4)` | `Dirt_Patch_Decals` | Small clumps of dirt/rocks on a transparent background. | Layer on top of flat grass or inner dirt tiles to add visual texture and break up repetition. |
+| Tile Atlas Coords (X, Y) | Description |
+| :--- | :--- |
+| `(0, 0)` | Slope left->right (top) [dark inside] |
+| `(1, 0)` | Slope right->left (top) [dark inside] |
+| `(2, 0)` | Floating platform left (top collision only) |
+| `(3, 0)` | Floating platform mid (top collision only) |
+| `(4, 0)` | Floating platform right (top collision only) |
+| `(5, 0)` | Floating platform slope right->left 1 (continuation) |
+| `(6, 0)` | Floating platform slope right->left 2 (connects to grass) |
+| `(7, 0)` | Floating platform slope right->left 2 (connects to grass) |
+| `(8, 0)` | Floating platform slope left->right 1 (continuation) |
+| `(10, 0)` | Slope left->right (top) [dirt inside] |
+| `(11, 0)` | Slope right->left (top) [dirt inside] |
+| `(0, 1)` | Slope left->right (top start) [dark inside] |
+| `(1, 1)` | Slope right->left (top start) [dark inside] |
+| `(2, 1)` | Normal terrain with left inner slope start [dark inside] |
+| `(3, 1)` | Normal terrain with right inner slope start [dark inside] |
+| `(4, 1)` | Slope left->right (top start) + inner slope start [dark inside] |
+| `(6, 1)` | Wall with right->left slope start (walls both sides) |
+| `(7, 1)` | Wall with left->right slope start (walls both sides) |
+| `(10, 1)` | Slope left->right start [dirt inside] |
+| `(11, 1)` | Slope right->left start [dirt inside] |
+| `(0, 2)` | Inner left->right slope start [dark inside] |
+| `(1, 2)` | Inner right->left slope start [dark inside] |
+| `(2, 2)` | Slope right->left (top start) [dark inside][bottom dirt] |
+| `(3, 2)` | Slope left->right (top start) [dark inside][bottom dirt] |
+| `(4, 2)` | Slope right->left (top start) + inner slope start [dark inside] |
+| `(5, 2)` | Grass wall left [dark inside] |
+| `(6, 2)` | Grass wall right [dark inside] |
+| `(7, 2)` | Messy grass [dark inside] |
+| `(8, 2)` | Bottom facing grass [dark inside] |
+| `(10, 2)` | Top corner left dirt wall + grass hat [dirt inside] (1/4 empty) |
+| `(11, 2)` | Top mid dirt wall + grass hat [dirt inside] (1/4 empty) |
+| `(12, 2)` | Top corner right dirt wall + grass hat [dirt inside] (1/4 empty) |
+| `(0, 3)` | Inner slope right->left full [dark inside] |
+| `(1, 3)` | Inner slope left->right full [dark inside] |
+| `(2, 3)` | Solo block platform |
+| `(5, 3)` | Dark dirt interior 1 |
+| `(6, 3)` | Dark dirt interior 2 |
+| `(7, 3)` | Dark dirt interior 3 |
+| `(10, 3)` | Grass start of (10,2) [goes below it] |
+| `(11, 3)` | Patchy dirt interior |
+| `(12, 3)` | Grass start of (12,2) [goes below it] |
+| `(0, 4)` | Left wood bridge |
+| `(1, 4)` | Mid wood bridge connects to scaffold |
+| `(2, 4)` | Mid wood bridge no support |
+| `(3, 4)` | Right wood bridge |
+| `(4, 4)` | Wood scaffold post |
+| `(5, 4)` | Grass wall left [dark inside] 2 |
+| `(6, 4)` | Grass wall right [dark inside] 2 |
+| `(10, 4)` | Dirt interior 1 |
+| `(11, 4)` | Dirt interior 2 |
+| `(12, 4)` | Dirt interior 3 |
+| `(0, 5)` | Left wood T scaffold |
+| `(1, 5)` | Mid wood + scaffold |
+| `(2, 5)` | Wood scaffold post landscape |
+| `(3, 5)` | Right wood T scaffold |
+| `(5, 5)` | Dark interior wall left |
+| `(6, 5)` | Dark interior wall right |
+| `(10, 5)` | Dirt interior 1 |
+| `(11, 5)` | Dirt interior 2 |
+| `(12, 5)` | Dirt interior 3 |
 
 ### Autotile / Bitmask Logic
-* **Rule 1:** Slopes generally require directional placement or a dedicated slope terrain set.
-* **Rule 2:** The wooden bridge tiles act as a simple 3-tile linear autotile (Left End, Middle, Right End) connecting horizontally.
+* **Slopes:** Directional, placed manually. Pick the `[dark inside]` or `[dirt inside]` variant to match the fill behind the slope; use the `(top)` tiles mid-slope and `(top start)` tiles where the slope meets flat grass.
+* **Floating platforms:** Top collision only — left/mid/right caps, with the slope-continuation tiles to taper an edge back down to grass.
+* **Wood bridges:** 3-tile linear (Left / Mid / Right); drop scaffold posts beneath the "connects to scaffold" mid tile for support.
+* **Interiors & walls:** Manual fill for carved-out terrain — dark/dirt interior variants plus paired top dirt-wall + grass-hat caps (the `(x,3)` grass-start tile sits directly below its `(x,2)` cap).
 
 ---
 
@@ -85,5 +123,5 @@
 
 ## Inter-Tileset Rules & Interactions
 * **Z-Indexing / Layering:** Tileset 3 (`GrassLand_BgAutotile`) must always be rendered on a negative Z-index or background layer, strictly behind Tileset 1 and Tileset 2. Tileset 2 (`ExtraTiles`) shares the same collision layer as Tileset 1 but may be drawn on a higher Z-index if decals or bridges overlap main terrain corners.
-* **Transition Logic:** When placing Slopes from Tileset 2, the bottom and top edges must align perfectly with the `Grass_Top_Center` tiles from Tileset 1 to ensure smooth player collision and movement.
-* **Exclusions:** Do not use the `Inner_Corner_Void` (deep navy) tiles from Tileset 1 if the space is meant to be an enclosed cave; instead, carve out the terrain and fill the empty space behind it with Tileset 3 (`GrassLand_BgAutotile`).
+* **Transition Logic:** When placing Slopes from Tileset 2, the bottom and top edges must align perfectly with the top-edge grass tiles from Tileset 1 to ensure smooth player collision and movement.
+* **Exclusions:** For enclosed caves, carve out the terrain and fill the empty space behind it with Tileset 3 (`GrassLand_BgAutotile`) rather than leaving the inner-missing void tiles from the main set exposed.

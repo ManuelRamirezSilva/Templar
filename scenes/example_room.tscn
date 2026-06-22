@@ -1,0 +1,125 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Terrain/Grassland_Terrain_47Tiles.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Terrain/Grassland_Terrain_ExtraTiles.png" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/background.tscn" id="bg"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
+[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="enemy"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Entry_1.png" id="t0"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Entry_2.png" id="t1"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Tree.png" id="t2"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Bush.png" id="t3"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Flower_1.png" id="t4"]
+
+[sub_resource type="TileSetAtlasSource" id="atlas0"]
+texture = ExtResource("1")
+texture_region_size = Vector2i(16, 16)
+0:0/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+0:1/0 = 0
+0:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+0:2/0 = 0
+0:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+0:3/0 = 0
+0:3/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+1:0/0 = 0
+1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+1:1/0 = 0
+1:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+1:2/0 = 0
+1:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+1:3/0 = 0
+1:3/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+2:0/0 = 0
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+2:1/0 = 0
+2:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+2:2/0 = 0
+2:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+2:3/0 = 0
+2:3/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+
+[sub_resource type="TileSetAtlasSource" id="atlas1"]
+texture = ExtResource("2")
+texture_region_size = Vector2i(16, 16)
+0:4/0 = 0
+0:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+1:4/0 = 0
+1:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+2:0/0 = 0
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+2:4/0 = 0
+2:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+3:0/0 = 0
+3:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+3:4/0 = 0
+3:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+4:0/0 = 0
+4:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+4:4/0 = 0
+
+[sub_resource type="TileSet" id="tileset"]
+tile_size = Vector2i(16, 16)
+physics_layer_0/collision_layer = 1
+sources/0 = SubResource("atlas0")
+sources/1 = SubResource("atlas1")
+
+[node name="Level" type="Node2D"]
+
+[node name="Background" parent="." instance=ExtResource("bg")]
+
+[node name="Abyss" type="ColorRect" parent="."]
+z_index = -5
+offset_left = -400.0
+offset_top = 480.0
+offset_right = 1168.0
+offset_bottom = 2180.0
+color = Color(0.05, 0.03, 0.09, 1)
+
+[node name="Terrain" type="TileMapLayer" parent="."]
+texture_filter = 1
+scale = Vector2(3, 3)
+tile_map_data = PackedByteArray("AAAAAAkAAAAAAAMAAAABAAkAAAABAAMAAAACAAcAAAAAAAMAAAACAAkAAAABAAMAAAADAAcAAAABAAMAAAADAAkAAAABAAMAAAAEAAMAAAAAAAMAAAAEAAcAAAABAAMAAAAEAAkAAAABAAMAAAAFAAMAAAABAAMAAAAFAAcAAAACAAMAAAAFAAkAAAABAAMAAAAGAAMAAAABAAMAAAAGAAkAAAABAAMAAAAHAAMAAAACAAMAAAAHAAUAAAAAAAMAAAAHAAkAAAABAAMAAAAIAAUAAAABAAMAAAAIAAkAAAABAAMAAAAJAAUAAAABAAMAAAAJAAkAAAABAAMAAAAKAAUAAAACAAMAAAAKAAkAAAABAAMAAAALAAkAAAABAAMAAAAMAAkAAAABAAMAAAANAAkAAAABAAMAAAAOAAkAAAABAAMAAAAPAAkAAAACAAMAAAA=")
+tile_set = SubResource("tileset")
+
+[node name="Props" type="Node2D" parent="."]
+z_index = -1
+
+[node name="SaveDoor" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(24, 408)
+texture = ExtResource("t0")
+
+[node name="Exit" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(696, 408)
+texture = ExtResource("t1")
+
+[node name="Prop0" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(600, 408)
+texture = ExtResource("t2")
+
+[node name="Prop1" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(504, 408)
+texture = ExtResource("t3")
+
+[node name="Prop2" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(264, 120)
+texture = ExtResource("t4")
+
+[node name="Player" parent="." instance=ExtResource("player")]
+position = Vector2(72, 408)
+
+[node name="Enemy0" parent="." instance=ExtResource("enemy")]
+position = Vector2(408, 408)
+
+[node name="Enemy1" parent="." instance=ExtResource("enemy")]
+position = Vector2(168, 312)

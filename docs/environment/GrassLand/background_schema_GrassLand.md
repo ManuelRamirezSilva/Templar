@@ -23,7 +23,9 @@ A flat, bright blue sky gradient populated with distant, static, fluffy white cl
 ---
 
 ### Layer 1: Distant Forest (Day / Night Variants)
-**Godot Source Files:** `res://assets/environment/GrassLand/Background/GrassLand_Background_2_1.png` *(Day Forest)* | `res://assets/environment/GrassLand/Background/GrassLand_Background_2_2.png` *(Night Forest)*
+**Godot Source Files:** `res://assets/environment/GrassLand/Background/GrassLand_Background_2_2.png` *(Day Forest — vibrant green)* | `res://assets/environment/GrassLand/Background/GrassLand_Background_2_1.png` *(Night Forest — dark purple/indigo)*
+
+> **Note:** `_2_1` is the **night** variant and `_2_2` is the **day** variant — verified from the art. (Earlier docs had these reversed.)
 **Z-Index / Canvas Layer:** `-90`
 **Parallax Motion Scale (X, Y):** `(0.1, 0.0)`
 **Texture Mirroring / Repeat:** `Repeat X`
@@ -73,5 +75,5 @@ A detailed slice of terrain showing thick green grass layered over a chunky, roc
 | Asset Name | Godot Source File | Visual Description | Spawning & Movement Logic |
 | :--- | :--- | :--- | :--- |
 | `Cloud 1` | `res://assets/environment/GrassLand/Background/GrassLand_Cloud_1.png` | A wide, flat-bottomed fluffy white cloud. | Spawn randomly off-screen left/right between Y: 20 and Y: 100. Move horizontally at 15px/sec. Destroy when fully off-screen. |
-| `Cloud 2` | `res://bassets/environment/GrassLand/Background/GrassLand_Cloud_2.png` | A medium-sized, symmetrical puffy cloud. | Spawn off-screen left/right. Move horizontally at 25px/sec. Apply a slight Z-index variation to layer it in front of or behind other clouds. |
+| `Cloud 2` | `res://assets/environment/GrassLand/Background/GrassLand_Cloud_2.png` | A medium-sized, symmetrical puffy cloud. | Spawn off-screen left/right. Move horizontally at 25px/sec. Apply a slight Z-index variation to layer it in front of or behind other clouds. |
 | `Cloud 3` | `res://assets/environment/GrassLand/Background/GrassLand_Cloud_3.png` | A smaller, dense, lumpy cloud. | Spawn randomly off-screen left/right at higher elevations (Y: 10 to Y: 50). Move horizontally at 10px/sec. Destroy when fully off-screen. |

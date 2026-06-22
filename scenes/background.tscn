@@ -1,7 +1,7 @@
 [gd_scene load_steps=8 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Background/GrassLand_Background_1.png" id="1"]
-[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Background/GrassLand_Background_2_1.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Background/GrassLand_Background_2_2.png" id="2"]
 [ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Background/GrassLand_Background_4.png" id="3"]
 [ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Background/GrassLand_Background_5.png" id="4"]
 [ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Background/GrassLand_Cloud_1.png" id="5"]
@@ -36,7 +36,7 @@ position = Vector2(540, -130)
 texture = ExtResource("7")
 
 [node name="Forest" type="ParallaxLayer" parent="."]
-motion_scale = Vector2(0.1, 0)
+motion_scale = Vector2(0.35, 0)
 motion_mirroring = Vector2(1344, 0)
 [node name="Sprite2D" type="Sprite2D" parent="Forest"]
 texture_filter = 1
@@ -46,7 +46,7 @@ position = Vector2(0, 90)
 texture = ExtResource("2")
 
 [node name="Grass" type="ParallaxLayer" parent="."]
-motion_scale = Vector2(0.3, 0)
+motion_scale = Vector2(0.55, 0)
 motion_mirroring = Vector2(1344, 0)
 [node name="Sprite2D" type="Sprite2D" parent="Grass"]
 texture_filter = 1
@@ -56,7 +56,7 @@ position = Vector2(0, 360)
 texture = ExtResource("3")
 
 [node name="Front" type="ParallaxLayer" parent="."]
-motion_scale = Vector2(0.6, 0.1)
+motion_scale = Vector2(0.9, 0.1)
 motion_mirroring = Vector2(1344, 0)
 [node name="Sprite2D" type="Sprite2D" parent="Front"]
 texture_filter = 1
