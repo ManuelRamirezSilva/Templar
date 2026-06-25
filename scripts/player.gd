@@ -85,6 +85,7 @@ func _physics_process(delta: float) -> void:
 			dash_dir = signf(ddir)
 			sprite.flip_h = ddir < 0.0
 		dash_t = DASH_TIME
+		_cancel_attack()
 		sprite.play("jump")
 		velocity = Vector2(dash_dir * DASH_SPEED, 0.0)
 		move_and_slide()
@@ -108,10 +109,12 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_action_just_pressed("jump"):
 		if is_on_floor():
 			jump_windup_t = JUMP_WINDUP
+			_cancel_attack()
 			sprite.play("jump")
 		elif air_jumps_left > 0:
 			velocity.y = JUMP_VELOCITY
 			air_jumps_left -= 1
+			_cancel_attack()
 			sprite.play("jump")
 
 	if Input.is_action_just_pressed("attack"):
@@ -122,14 +125,11 @@ func _physics_process(delta: float) -> void:
 			combo_buffer = true
 
 	var dir := Input.get_axis("move_left", "move_right")
-	# a ground attack roots you; an air attack keeps your forward momentum
-	if attacking and is_on_floor():
-		velocity.x = move_toward(velocity.x, 0, SPEED)
-	else:
-		velocity.x = dir * SPEED
-		if dir != 0:
-			sprite.flip_h = dir < 0
-			hitbox.position.x = abs(hitbox.position.x) * (-1 if dir < 0 else 1)
+	# you can move freely while attacking, on the ground or in the air
+	velocity.x = dir * SPEED
+	if dir != 0:
+		sprite.flip_h = dir < 0
+		hitbox.position.x = abs(hitbox.position.x) * (-1 if dir < 0 else 1)
 
 	move_and_slide()
 	_update_anim(dir)
@@ -143,6 +143,16 @@ func _tick_invincibility(delta: float) -> void:
 	modulate.a = 0.35 if int(blink_t * 12) % 2 == 0 else 1.0
 	if invincible_t <= 0.0:
 		modulate.a = 1.0
+
+
+func _cancel_attack() -> void:
+	# Force-end an in-progress swing. Call this whenever something interrupts the
+	# attack animation (jump, dash, hit) — otherwise its animation_finished never
+	# fires and `attacking` stays stuck true, freezing all further animation.
+	attacking = false
+	hitbox.monitoring = false
+	combo_step = 0
+	combo_buffer = false
 
 
 func _do_attack_step() -> void:
@@ -193,8 +203,7 @@ func take_damage() -> void:
 	_update_hud()
 	# a hit cancels any in-progress attack, else `attacking` stays stuck true
 	# (its anim never finishes) and locks horizontal movement afterwards
-	attacking = false
-	hitbox.monitoring = false
+	_cancel_attack()
 	jump_windup_t = 0.0
 	velocity = Vector2(KNOCKBACK.x * (1.0 if sprite.flip_h else -1.0), KNOCKBACK.y)
 	if health <= 0:

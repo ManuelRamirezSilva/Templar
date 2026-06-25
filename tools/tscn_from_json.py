@@ -1,0 +1,336 @@
+"""
+Convert a level JSON spec into a Godot 4 .tscn file.
+
+Usage:
+    python3 tools/tscn_from_json.py scenes/level3.json
+
+Output is written to scenes/<name>.tscn (name comes from the JSON).
+
+JSON spec keys
+--------------
+name            str        scene file stem (output: scenes/<name>.tscn)
+biome           str        must be "GrassLand" (only biome supported)
+width_tiles     int        level width in tiles
+height_tiles    int        level height in tiles
+waterline_row   int        row where water starts (lethal bottom)
+player_spawn    {col, row}
+
+terrain_shapes  list of shapes — each shape expands into a set of tiles:
+  floor_bar         {row, col_start, col_end}
+      Single-row horizontal bar (source 0, atlas row 3: Bar Left/Mid/Right).
+  floating_platform {row, col_start, col_end}
+      One-tile-tall pass-through platform (ExtraTiles source 1, atlas row 0).
+  solid_block       {row_start, row_end, col_start, col_end}
+      Filled rectangle with autotile corners/edges/center (source 0, rows 0-2).
+
+bg_walls        DEPRECATED / IGNORED.
+      Previously filled a rectangle with the flat BG_Wall_Center tile, which —
+      because the converter has no real bg autotiling — painted a uniform violet
+      block that hid the parallax Background. The BgWalls layer is no longer
+      emitted, so the parallax Background always shows through. This key is
+      accepted (for backward compatibility) but has no effect.
+
+props           list of {type, col, row}
+      Supported types: tree, chopped, trunk, bush, flower1, flower2, flower3,
+      stone1, stone3, tall1, tall2, grassup
+enemies         list of {col, row}
+save_door       {col, row, target_scene}
+exit_door       {col, row, target_scene}
+"""
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from tools.decode_tilemap import encode_tilemap
+
+# ── Atlas tile constants (source 0, 47Tiles) ─────────────────────────────────
+_TL = (0, 0); _TE = (1, 0); _TR = (2, 0)
+_LE = (0, 1); _CS = (1, 1); _RE = (2, 1)
+_BL = (0, 2); _BE = (1, 2); _BR = (2, 2)
+_BAR_L = (0, 3); _BAR_M = (1, 3); _BAR_R = (2, 3)
+
+# ExtraTiles (source 1)
+_FP_L = (2, 0); _FP_M = (3, 0); _FP_R = (4, 0)
+
+# ── Prop asset paths ──────────────────────────────────────────────────────────
+_PROP_PATHS = {
+    "tree":    "res://assets/environment/GrassLand/Props/GrassLand_Tree.png",
+    "chopped": "res://assets/environment/GrassLand/Props/GrassLand_ChoppedTree.png",
+    "trunk":   "res://assets/environment/GrassLand/Props/GrassLand_LoneTrunk.png",
+    "bush":    "res://assets/environment/GrassLand/Props/GrassLand_Bush.png",
+    "flower1": "res://assets/environment/GrassLand/Props/GrassLand_Flower_1.png",
+    "flower2": "res://assets/environment/GrassLand/Props/GrassLand_Flower_2.png",
+    "flower3": "res://assets/environment/GrassLand/Props/GrassLand_Flower_3.png",
+    "stone1":  "res://assets/environment/GrassLand/Props/GrassLand_Stone_1.png",
+    "stone3":  "res://assets/environment/GrassLand/Props/GrassLand_Stone_3.png",
+    "tall1":   "res://assets/environment/GrassLand/Props/GrassLand_TallGrass_1.png",
+    "tall2":   "res://assets/environment/GrassLand/Props/GrassLand_TallGrass_2.png",
+    "grassup": "res://assets/environment/GrassLand/Props/GrassLand_GrassUp.png",
+}
+
+# Props whose feet should rest on the floor rather than being tile-centred.
+# Value is source-pixel height; position_y = (row+1)*48 - (height*3)//2
+_TALL_PROPS = {"tree": 80}
+
+
+def _expand_shapes(shapes: list) -> list:
+    """Expand terrain_shapes into a flat list of (col, row, src, ax, ay)."""
+    cells = []
+    for s in shapes:
+        t = s["type"]
+        if t == "floor_bar":
+            r = s["row"]
+            for c in range(s["col_start"], s["col_end"] + 1):
+                if c == s["col_start"]:
+                    ax, ay = _BAR_L
+                elif c == s["col_end"]:
+                    ax, ay = _BAR_R
+                else:
+                    ax, ay = _BAR_M
+                cells.append((c, r, 0, ax, ay))
+
+        elif t == "floating_platform":
+            r = s["row"]
+            for c in range(s["col_start"], s["col_end"] + 1):
+                if c == s["col_start"]:
+                    ax, ay = _FP_L
+                elif c == s["col_end"]:
+                    ax, ay = _FP_R
+                else:
+                    ax, ay = _FP_M
+                cells.append((c, r, 1, ax, ay))
+
+        elif t == "solid_block":
+            r0, r1 = s["row_start"], s["row_end"]
+            c0, c1 = s["col_start"], s["col_end"]
+            for r in range(r0, r1 + 1):
+                for c in range(c0, c1 + 1):
+                    top   = r == r0
+                    bot   = r == r1
+                    left  = c == c0
+                    right = c == c1
+                    if   top  and left:  ax, ay = _TL
+                    elif top  and right: ax, ay = _TR
+                    elif bot  and left:  ax, ay = _BL
+                    elif bot  and right: ax, ay = _BR
+                    elif top:            ax, ay = _TE
+                    elif bot:            ax, ay = _BE
+                    elif left:           ax, ay = _LE
+                    elif right:          ax, ay = _RE
+                    else:                ax, ay = _CS
+                    cells.append((c, r, 0, ax, ay))
+        else:
+            raise ValueError(f"Unknown terrain shape type: {t!r}")
+    return cells
+
+
+def _atlas0_block() -> str:
+    phys = "PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)"
+    lines = []
+    for ax in range(12):
+        for ay in range(4):
+            lines.append(f"{ax}:{ay}/0 = 0")
+            lines.append(f"{ax}:{ay}/0/physics_layer_0/polygon_0/points = {phys}")
+    return "\n".join(lines)
+
+
+def _atlas1_block() -> str:
+    phys = "PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)"
+    declared = [
+        (0, 4, True), (1, 4, True),
+        (2, 0, True), (2, 4, True),
+        (3, 0, True), (3, 4, True),
+        (4, 0, True), (4, 4, False),
+    ]
+    lines = []
+    for ax, ay, has_phys in declared:
+        lines.append(f"{ax}:{ay}/0 = 0")
+        if has_phys:
+            lines.append(f"{ax}:{ay}/0/physics_layer_0/polygon_0/points = {phys}")
+    return "\n".join(lines)
+
+
+def _prop_position(prop: dict) -> tuple[float, float]:
+    col, row, ptype = prop["col"], prop["row"], prop["type"]
+    px = col * 48 + 24.0
+    if ptype in _TALL_PROPS:
+        py = float((row + 1) * 48 - (_TALL_PROPS[ptype] * 3) // 2)
+    else:
+        py = float(row * 48 + 24)
+    return px, py
+
+
+def _door_position(col: int, row: int) -> tuple[float, float]:
+    # Entry door sprite is 16×32 source px → 48×96 world px; feet on floor
+    return float(col * 48 + 24), float((row + 1) * 48 - (32 * 3) // 2)
+
+
+def build_tscn(spec: dict) -> str:
+    W          = spec["width_tiles"]
+    water_row  = spec["waterline_row"]
+    water_y    = water_row * 48
+    floor_y    = water_y - 48  # row above waterline is typically floor, but use water_y
+
+    terrain_cells = _expand_shapes(spec.get("terrain_shapes", []))
+    terrain_b64   = encode_tilemap(terrain_cells)
+
+    # Collect unique prop types to emit ext_resources for each
+    prop_types_needed = list(dict.fromkeys(p["type"] for p in spec.get("props", [])))
+    missing = [pt for pt in prop_types_needed if pt not in _PROP_PATHS]
+    if missing:
+        raise ValueError(f"Unknown prop type(s): {missing}")
+
+    # Build ext_resource block
+    base_resources = [
+        ('Texture2D',    'res://assets/environment/GrassLand/Terrain/Grassland_Terrain_47Tiles.png', 'terrain_tex'),
+        ('Texture2D',    'res://assets/environment/GrassLand/Terrain/Grassland_Terrain_ExtraTiles.png', 'extra_tex'),
+        ('PackedScene',  'res://scenes/background.tscn',  'bg'),
+        ('PackedScene',  'res://scenes/player.tscn',      'player'),
+        ('PackedScene',  'res://scenes/enemy.tscn',       'enemy'),
+        ('PackedScene',  'res://scenes/door.tscn',        'door'),
+        ('PackedScene',  'res://scenes/water.tscn',       'water'),
+        ('Texture2D',    'res://assets/environment/GrassLand/Props/GrassLand_Entry_1.png', 'entry1'),
+        ('Texture2D',    'res://assets/environment/GrassLand/Props/GrassLand_Entry_2.png', 'entry2'),
+    ]
+    prop_resources = [
+        ('Texture2D', _PROP_PATHS[pt], f"t_{pt}") for pt in prop_types_needed
+    ]
+    all_resources = base_resources + prop_resources
+    n_ext = len(all_resources)
+    n_sub = 3  # atlas0, atlas1, tileset
+    load_steps = n_ext + n_sub
+
+    ext_block = "\n".join(
+        f'[ext_resource type="{rtype}" path="{path}" id="{rid}"]'
+        for rtype, path, rid in all_resources
+    )
+
+    spawn  = spec["player_spawn"]
+    spawn_x = float(spawn["col"] * 48 + 24)
+    spawn_y = float(spawn["row"] * 48 + 24)
+    cam_limit = water_y - 50
+
+    wb_right  = W * 48 + 400
+    wb_bottom = water_y + 2000
+    water_w   = W * 48 + 800
+
+    # Props nodes
+    prop_nodes = []
+    for i, p in enumerate(spec.get("props", [])):
+        px, py = _prop_position(p)
+        nname = f"{p['type'].capitalize()}{i}"
+        prop_nodes.append(f"""
+[node name="{nname}" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2({px}, {py})
+texture = ExtResource("t_{p['type']}")""")
+
+    # Enemy nodes
+    enemy_nodes = []
+    for i, e in enumerate(spec.get("enemies", [])):
+        ex = float(e["col"] * 48 + 24)
+        ey = float(e["row"] * 48 + 24)
+        enemy_nodes.append(f"""
+[node name="Enemy{i}" parent="." instance=ExtResource("enemy")]
+position = Vector2({ex}, {ey})""")
+
+    # Door nodes
+    sd = spec["save_door"]
+    ed = spec["exit_door"]
+    sx, sy = _door_position(sd["col"], sd["row"])
+    ex_, ey_ = _door_position(ed["col"], ed["row"])
+    door_nodes = f"""
+[node name="SaveDoor" parent="." instance=ExtResource("door")]
+position = Vector2({sx}, {sy})
+door_texture = ExtResource("entry1")
+target_scene = "{sd['target_scene']}"
+
+[node name="ExitDoor" parent="." instance=ExtResource("door")]
+position = Vector2({ex_}, {ey_})
+door_texture = ExtResource("entry2")
+target_scene = "{ed['target_scene']}"
+"""
+
+    return f"""[gd_scene load_steps={load_steps} format=3]
+
+{ext_block}
+
+[sub_resource type="TileSetAtlasSource" id="atlas0"]
+texture = ExtResource("terrain_tex")
+texture_region_size = Vector2i(16, 16)
+{_atlas0_block()}
+
+[sub_resource type="TileSetAtlasSource" id="atlas1"]
+texture = ExtResource("extra_tex")
+texture_region_size = Vector2i(16, 16)
+{_atlas1_block()}
+
+[sub_resource type="TileSet" id="tileset"]
+tile_size = Vector2i(16, 16)
+physics_layer_0/collision_layer = 1
+sources/0 = SubResource("atlas0")
+sources/1 = SubResource("atlas1")
+
+[node name="Level" type="Node2D"]
+
+[node name="Background" parent="." instance=ExtResource("bg")]
+
+[node name="WaterBody" type="ColorRect" parent="."]
+z_index = -4
+offset_left = -400.0
+offset_top = {float(water_y)}
+offset_right = {float(wb_right)}
+offset_bottom = {float(wb_bottom)}
+color = Color(0.1, 0.34, 0.55, 0.65)
+
+[node name="Water" parent="." instance=ExtResource("water")]
+z_index = -3
+position = Vector2(-400.0, {float(water_y - 24)})
+width_px = {float(water_w)}
+
+[node name="Terrain" type="TileMapLayer" parent="."]
+texture_filter = 1
+scale = Vector2(3, 3)
+tile_map_data = PackedByteArray("{terrain_b64}")
+tile_set = SubResource("tileset")
+
+[node name="Props" type="Node2D" parent="."]
+z_index = -1
+{"".join(prop_nodes)}
+
+[node name="Player" parent="." instance=ExtResource("player")]
+position = Vector2({spawn_x}, {spawn_y})
+
+[node name="Camera2D" parent="Player"]
+limit_bottom = {cam_limit}
+{"".join(enemy_nodes)}
+{door_nodes}"""
+
+
+def main():
+    if len(sys.argv) != 2:
+        print(f"Usage: python3 {sys.argv[0]} <path/to/level.json>", file=sys.stderr)
+        sys.exit(1)
+
+    json_path = sys.argv[1]
+    with open(json_path) as f:
+        spec = json.load(f)
+
+    tscn_content = build_tscn(spec)
+
+    out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scenes")
+    out_path = os.path.join(out_dir, f"{spec['name']}.tscn")
+    with open(out_path, "w") as f:
+        f.write(tscn_content)
+
+    print(f"Wrote {out_path}")
+    print(f"  {len(spec.get('terrain_shapes', []))} terrain shapes")
+    print(f"  {len(spec.get('props', []))} props")
+    print(f"  {len(spec.get('enemies', []))} enemies")
+
+
+if __name__ == "__main__":
+    main()

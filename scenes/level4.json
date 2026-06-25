@@ -1,0 +1,54 @@
+{
+  "name": "level4",
+  "biome": "GrassLand",
+  "width_tiles": 56,
+  "height_tiles": 30,
+  "waterline_row": 28,
+  "player_spawn": { "col": 3, "row": 24 },
+
+  "terrain_shapes": [
+	{ "type": "solid_block",       "row_start": 25, "row_end": 27, "col_start": 0,  "col_end": 26 },
+
+	{ "type": "floating_platform", "row": 22, "col_start": 29, "col_end": 33 },
+	{ "type": "floating_platform", "row": 19, "col_start": 22, "col_end": 26 },
+	{ "type": "floating_platform", "row": 16, "col_start": 30, "col_end": 34 },
+	{ "type": "floating_platform", "row": 13, "col_start": 23, "col_end": 27 },
+	{ "type": "floating_platform", "row": 10, "col_start": 31, "col_end": 35 },
+	{ "type": "floating_platform", "row": 7,  "col_start": 24, "col_end": 28 },
+	{ "type": "floating_platform", "row": 4,  "col_start": 32, "col_end": 36 },
+
+	{ "type": "solid_block",       "row_start": 3,  "row_end": 5,  "col_start": 38, "col_end": 55 }
+  ],
+
+  "props": [
+	{ "type": "tree",    "col": 5,  "row": 24 },
+	{ "type": "chopped", "col": 7,  "row": 24 },
+	{ "type": "flower3", "col": 10, "row": 24 },
+	{ "type": "stone3",  "col": 12, "row": 24 },
+	{ "type": "trunk",   "col": 16, "row": 24 },
+	{ "type": "bush",    "col": 20, "row": 24 },
+	{ "type": "tall1",   "col": 24, "row": 24 },
+
+	{ "type": "grassup", "col": 31, "row": 21 },
+	{ "type": "tall2",   "col": 33, "row": 15 },
+	{ "type": "flower1", "col": 34, "row": 9 },
+
+	{ "type": "bush",    "col": 41, "row": 2 },
+	{ "type": "flower2", "col": 49, "row": 2 },
+	{ "type": "stone1",  "col": 45, "row": 2 }
+  ],
+
+  "enemies": [
+	{ "col": 9,  "row": 24 },
+	{ "col": 14, "row": 24 },
+	{ "col": 19, "row": 24 },
+	{ "col": 23, "row": 24 },
+	{ "col": 24, "row": 18 },
+	{ "col": 33, "row": 9  },
+	{ "col": 26, "row": 6  },
+	{ "col": 34, "row": 3  }
+  ],
+
+  "save_door": { "col": 1,  "row": 24, "target_scene": "" },
+  "exit_door": { "col": 52, "row": 2,  "target_scene": "res://scenes/level5.tscn" }
+}
