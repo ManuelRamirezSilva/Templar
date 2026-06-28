@@ -81,11 +81,14 @@ def test_has_solid_block_ground():
         assert "solid_block" in types, types
 
 
-def test_ground_at_both_edges():
+def test_spawn_near_left_on_ground_and_exit_right():
     rng = random.Random(2)
     for i in range(20):
         spec = generate_level(rng, i)
-        assert spec["player_spawn"]["col"] == 0
+        cells = _terrain_cells(spec)
+        sp = spec["player_spawn"]
+        assert sp["col"] <= 2                          # leftmost / almost leftmost
+        assert (sp["col"], sp["row"] + 1) in cells     # standing on a ground island
         assert spec["exit_door"]["col"] == spec["width_tiles"] - 1
 
 
@@ -168,6 +171,21 @@ def test_items_reward_exploration():
             saw_coin |= it["type"] == "coin"
             saw_chest |= it["type"] == "chest"
     assert saw_coin and saw_chest
+
+
+def test_islands_do_not_overlap():
+    # solid_blocks must not share cells — islands stay separated (playable, clean)
+    rng = random.Random(15)
+    for i in range(30):
+        spec = generate_level(rng, i)
+        total, union = 0, set()
+        for s in spec["terrain_shapes"]:
+            if "row_start" in s:
+                cs = {(c, r) for c in range(s["col_start"], s["col_end"] + 1)
+                              for r in range(s["row_start"], s["row_end"] + 1)}
+                total += len(cs)
+                union |= cs
+        assert total == len(union), (i, total - len(union))
 
 
 def test_spec_with_items_converts():

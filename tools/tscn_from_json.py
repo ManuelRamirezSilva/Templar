@@ -308,7 +308,7 @@ texture = ExtResource("t_{p['type']}")""")
         item_nodes.append(f"""
 [node name="{nname}" type="Sprite2D" parent="Items"]
 texture_filter = 1
-scale = Vector2(3, 3)
+scale = Vector2(2, 2)
 position = Vector2({ix}, {iy})
 texture = ExtResource("i_{it['type']}")""")
 
