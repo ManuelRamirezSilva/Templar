@@ -48,6 +48,21 @@ func _capture_one(name: String) -> void:
 	vp.add_child(level)
 	add_child(vp)
 
+	# Dataset images are for VLM analysis: strip the parallax background
+	# (forest + clouds + sky) and replace it with a flat sky fill so terrain,
+	# props, enemies and doors read cleanly. Water stays — waterline is a
+	# prediction target. The real parallax is re-added downstream at
+	# tscn-generation time, so nothing is lost here.
+	var bg := level.get_node_or_null("Background")
+	if bg:
+		bg.visible = false
+	var sky := ColorRect.new()
+	sky.color = Color(0.4, 0.55, 0.85)   # flat sky-blue
+	sky.z_index = -100
+	sky.size = Vector2(vp.size)
+	sky.position = Vector2.ZERO
+	level.add_child(sky)
+
 	# freeze entities at authored positions; drop the gameplay camera so the
 	# viewport renders from world origin and covers the whole level
 	level.process_mode = Node.PROCESS_MODE_DISABLED
