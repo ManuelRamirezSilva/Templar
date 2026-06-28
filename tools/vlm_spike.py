@@ -12,11 +12,15 @@ import os, sys, json, glob, argparse, random, shutil
 # ---------- terrain rasterization ----------
 
 def terrain_cells(shapes):
-    """Surface cells (col,row) covered by terrain_shapes. floor_bar and
-    floating_platform are both horizontal runs at a row, treated identically."""
+    """Solid cells (col,row) covered by terrain_shapes. solid_block fills a
+    rectangle; floor_bar / floating_platform are one-row horizontal runs."""
     cells = set()
     for s in shapes:
-        if "col_start" in s and "col_end" in s and "row" in s:
+        if "row_start" in s and "row_end" in s and "col_start" in s and "col_end" in s:
+            for r in range(s["row_start"], s["row_end"] + 1):
+                for c in range(s["col_start"], s["col_end"] + 1):
+                    cells.add((c, r))
+        elif "row" in s and "col_start" in s and "col_end" in s:
             for c in range(s["col_start"], s["col_end"] + 1):
                 cells.add((c, s["row"]))
     return cells

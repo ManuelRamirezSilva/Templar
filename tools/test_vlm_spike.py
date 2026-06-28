@@ -46,3 +46,10 @@ def test_match_points_out_of_tol():
 
 def test_score_level_selfcheck():
     _selfcheck()   # asserts perfect-vs-degraded internally; raises on regression
+
+
+def test_terrain_cells_solid_block():
+    from vlm_spike import terrain_cells
+    cells = terrain_cells([{"type": "solid_block", "row_start": 4, "row_end": 5,
+                            "col_start": 0, "col_end": 1}])
+    assert cells == {(0, 4), (1, 4), (0, 5), (1, 5)}
