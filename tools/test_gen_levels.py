@@ -5,6 +5,7 @@ from gen_levels import max_jump_distance_tiles, is_gap_jumpable, MAX_GAP_TILES
 import random
 from gen_levels import generate_level
 from tscn_from_json import build_tscn   # the existing converter is the validation oracle
+from tscn_from_json import _expand_shapes
 
 
 def test_jump_distance_matches_physics():
@@ -36,29 +37,6 @@ def test_generated_spec_converts():
     assert build_tscn(spec).startswith("[gd_scene"), "converter rejected generated spec"
 
 
-def test_all_floor_gaps_are_jumpable():
-    rng = random.Random(0)
-    for i in range(50):
-        spec = generate_level(rng, i)
-        bars = sorted(
-            (s for s in spec["terrain_shapes"] if s["type"] == "floor_bar"),
-            key=lambda s: s["col_start"],
-        )
-        for a, b in zip(bars, bars[1:]):
-            gap = b["col_start"] - a["col_end"] - 1
-            assert is_gap_jumpable(gap), (i, gap)
-
-
-def test_first_and_last_floor_reach_edges():
-    spec = generate_level(random.Random(3), 0)
-    bars = sorted(
-        (s for s in spec["terrain_shapes"] if s["type"] == "floor_bar"),
-        key=lambda s: s["col_start"],
-    )
-    assert bars[0]["col_start"] == 0
-    assert bars[-1]["col_end"] == spec["width_tiles"] - 1
-
-
 def test_props_and_enemies_clear_of_doors_and_spawn():
     # The player start, save door and exit door tiles must never have a prop or
     # an enemy on them, so they stay visible for the VLM to predict.
@@ -75,6 +53,68 @@ def test_props_and_enemies_clear_of_doors_and_spawn():
             assert not (p["row"] == sr and p["col"] in reserved), (i, "prop", p)
         for e in spec["enemies"]:
             assert not (e["row"] == sr and e["col"] in reserved), (i, "enemy", e)
+
+
+def _terrain_cells(spec):
+    cells = set()
+    for s in spec["terrain_shapes"]:
+        if "row_start" in s:
+            for r in range(s["row_start"], s["row_end"] + 1):
+                for c in range(s["col_start"], s["col_end"] + 1):
+                    cells.add((c, r))
+        else:
+            for c in range(s["col_start"], s["col_end"] + 1):
+                cells.add((c, s["row"]))
+    return cells
+
+
+def test_generator_emits_no_props():
+    rng = random.Random(0)
+    for i in range(30):
+        assert generate_level(rng, i)["props"] == []
+
+
+def test_has_solid_block_ground():
+    rng = random.Random(1)
+    for i in range(20):
+        types = {s["type"] for s in generate_level(rng, i)["terrain_shapes"]}
+        assert "solid_block" in types, types
+
+
+def test_ground_at_both_edges():
+    rng = random.Random(2)
+    for i in range(20):
+        spec = generate_level(rng, i)
+        assert spec["player_spawn"]["col"] == 0
+        assert spec["exit_door"]["col"] == spec["width_tiles"] - 1
+
+
+def test_levels_have_verticality():
+    rng = random.Random(3)
+    heights = set()
+    for i in range(20):
+        for s in generate_level(rng, i)["terrain_shapes"]:
+            if "row_start" in s:
+                heights.add(s["row_start"])
+    assert len(heights) >= 3, heights
+
+
+def test_enemies_stand_on_terrain():
+    rng = random.Random(4)
+    for i in range(30):
+        spec = generate_level(rng, i)
+        cells = _terrain_cells(spec)
+        for e in spec["enemies"]:
+            assert (e["col"], e["row"] + 1) in cells, (i, e)
+
+
+def test_no_duplicate_terrain_cells_after_expand():
+    rng = random.Random(5)
+    for i in range(30):
+        spec = generate_level(rng, i)
+        flat = _expand_shapes(spec["terrain_shapes"])
+        coords = [(c, r) for (c, r, *_rest) in flat]
+        assert len(coords) == len(set(coords)), i
 
 
 if __name__ == "__main__":

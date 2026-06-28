@@ -39,89 +39,102 @@ def is_gap_jumpable(gap_tiles: int) -> bool:
     return gap_tiles <= MAX_GAP_TILES
 
 
-PROP_TYPES = [
-    "tree", "bush", "flower1", "flower2", "flower3",
-    "stone1", "stone3", "tall1", "tall2", "grassup", "chopped", "trunk",
-]
-
-
-def _floor_bars(rng, W, floor_row):
-    """Left-to-right floor segments separated by jumpable gaps.
-    First bar starts at col 0; last bar ends at col W-1 (ground under both doors)."""
-    bars = []
-    col = 0
-    while col <= W - 1:
-        remaining = (W - 1) - col
-        seg_len = rng.randint(1, min(12, remaining + 1))
-        end = col + seg_len - 1
-        bars.append({"type": "floor_bar", "row": floor_row, "col_start": col, "col_end": end})
-        if end >= W - 1:
-            break
-        col = end + 1 + rng.randint(1, MAX_GAP_TILES)
-    # A trailing gap may have overshot the edge; close with a single-tile edge bar.
-    # The remaining distance is < the random gap (<= MAX_GAP_TILES), so it stays jumpable.
-    if bars[-1]["col_end"] < W - 1:
-        gap = (W - 1) - bars[-1]["col_end"] - 1
-        if gap <= 0:
-            bars[-1]["col_end"] = W - 1
+def _heightfield(rng, W, lo, hi):
+    """Per-column ground surface row (smaller = higher). None = pit (no ground).
+    Plateaus of random height with occasional pits give real verticality."""
+    surf = []
+    while len(surf) < W:
+        if rng.random() < 0.15:
+            surf.extend([None] * rng.randint(1, MAX_GAP_TILES))          # pit
         else:
-            bars.append({"type": "floor_bar", "row": floor_row,
-                         "col_start": W - 1, "col_end": W - 1})
-    return bars
+            surf.extend([rng.randint(lo, hi)] * rng.randint(2, 10))      # plateau
+    surf = surf[:W]
+    # spawn stands on the far-left ground, exit on the far-right — both ends need
+    # ground, not a pit
+    if surf[0] is None:
+        surf[0] = rng.randint(lo, hi)
+    if surf[-1] is None:
+        surf[-1] = rng.randint(lo, hi)
+    return surf
 
 
-def _platforms(rng, W, floor_row):
-    # ponytail: platforms are decorative, not guaranteed reachable. The floor
-    # path is jumpable end-to-end, so a level is always clearable without them.
-    out = []
-    for _ in range(rng.randint(0, 4)):
-        rise = rng.randint(2, MAX_RISE_TILES)
-        prow = floor_row - rise
-        if prow < 1:
+def _ground_blocks(surf, floor_bottom):
+    """Merge consecutive equal-height columns into one filled solid_block from the
+    surface down to floor_bottom (no internal seam between same-height runs)."""
+    blocks = []
+    c = 0
+    while c < len(surf):
+        v = surf[c]
+        if v is None:
+            c += 1
             continue
-        start = rng.randint(0, max(0, W - 6))
-        end = min(start + rng.randint(2, 6) - 1, W - 1)
-        out.append({"type": "floating_platform", "row": prow,
-                    "col_start": start, "col_end": end})
+        start = c
+        while c < len(surf) and surf[c] == v:
+            c += 1
+        blocks.append({"type": "solid_block", "row_start": v, "row_end": floor_bottom,
+                       "col_start": start, "col_end": c - 1})
+    return blocks
+
+
+def _islands(rng, W, lo):
+    """Floating solid chunks placed high, above the ground band."""
+    out = []
+    top = max(2, lo - 2)
+    for _ in range(rng.randint(1, 4)):
+        h = rng.randint(2, 4)
+        w = rng.randint(2, 6)
+        c0 = rng.randint(0, max(0, W - w))
+        r0 = rng.randint(2, top)
+        out.append({"type": "solid_block", "row_start": r0, "row_end": r0 + h - 1,
+                    "col_start": c0, "col_end": min(c0 + w - 1, W - 1)})
+    return out
+
+
+def _ledges(rng, W, lo):
+    """Thin one-row pass-through platforms at varied heights."""
+    out = []
+    for _ in range(rng.randint(1, 4)):
+        w = rng.randint(2, 5)
+        c0 = rng.randint(0, max(0, W - w))
+        r = rng.randint(3, max(3, lo))
+        out.append({"type": "floating_platform", "row": r,
+                    "col_start": c0, "col_end": min(c0 + w - 1, W - 1)})
     return out
 
 
 def generate_level(rng, index):
     W = rng.randint(40, 100)
-    H = rng.randint(18, 28)
+    H = rng.randint(20, 30)
     waterline_row = H - 1
-    floor_row = H - 4
-    surface_row = floor_row - 1          # where standing things sit
+    floor_bottom = waterline_row - 1           # lowest solid ground row (above water)
+    lo = max(2, H // 3)                         # highest the ground may rise
+    hi = floor_bottom - 1                       # lowest (shallowest) ground surface
 
-    bars = _floor_bars(rng, W, floor_row)
-    first, last = bars[0], bars[-1]
+    surf = _heightfield(rng, W, lo, hi)
+    islands = _islands(rng, W, lo)
+    ledges = _ledges(rng, W, lo)
+    terrain = _ground_blocks(surf, floor_bottom) + islands + ledges
 
-    # Reserve the spawn and door tiles so props/enemies never occlude the
-    # player start, the exit (end) door, or the save door in the screenshot —
-    # those are VLM prediction targets and must stay visible.
-    spawn_col = min(first["col_end"], 2)
-    save_col = min(first["col_end"], first["col_start"] + 1)
-    exit_col = last["col_end"] if last["col_start"] == last["col_end"] else last["col_end"] - 1
+    # standable spots: (col, surface_top_row). A thing standing there sits one row
+    # above the surface tile.
+    spots = [(c, v) for c, v in enumerate(surf) if v is not None]
+    for b in islands:
+        spots += [(c, b["row_start"]) for c in range(b["col_start"], b["col_end"] + 1)]
+    for p in ledges:
+        spots += [(c, p["row"]) for c in range(p["col_start"], p["col_end"] + 1)]
+
+    ground_cols = [c for c, v in enumerate(surf) if v is not None]
+    spawn_col, exit_col = ground_cols[0], ground_cols[-1]
+    save_col = spawn_col
+    spawn_row = surf[spawn_col] - 1
+    exit_row = surf[exit_col] - 1
     reserved = {spawn_col, save_col, exit_col}
 
-    def on_bar_clear(bar, blocked):
-        """Random column on `bar` that isn't a blocked tile (None if all blocked)."""
-        free = [c for c in range(bar["col_start"], bar["col_end"] + 1) if c not in blocked]
-        return rng.choice(free) if free else None
-
-    enemies = []
-    for _ in range(rng.randint(1, 5)):
-        c = on_bar_clear(rng.choice(bars), reserved)
-        if c is not None:
-            enemies.append({"col": c, "row": surface_row})
-    enemy_cols = {e["col"] for e in enemies}
-
-    props = []
-    for _ in range(rng.randint(2, 8)):
-        # also keep props off enemy tiles so the mobs stay visible
-        c = on_bar_clear(rng.choice(bars), reserved | enemy_cols)
-        if c is not None:
-            props.append({"type": rng.choice(PROP_TYPES), "col": c, "row": surface_row})
+    # enemies stand on random surfaces, never on a door/spawn column
+    enemy_spots = [(c, top) for (c, top) in spots if c not in reserved]
+    rng.shuffle(enemy_spots)
+    n = min(rng.randint(1, 5), len(enemy_spots))
+    enemies = [{"col": c, "row": top - 1} for (c, top) in enemy_spots[:n]]
 
     return {
         "name": "level%03d" % index,
@@ -129,12 +142,12 @@ def generate_level(rng, index):
         "width_tiles": W,
         "height_tiles": H,
         "waterline_row": waterline_row,
-        "player_spawn": {"col": spawn_col, "row": surface_row},
-        "terrain_shapes": bars + _platforms(rng, W, floor_row),
-        "props": props,
+        "player_spawn": {"col": spawn_col, "row": spawn_row},
+        "terrain_shapes": terrain,
+        "props": [],
         "enemies": enemies,
-        "save_door": {"col": save_col, "row": surface_row, "target_scene": ""},
-        "exit_door": {"col": exit_col, "row": surface_row, "target_scene": ""},
+        "save_door": {"col": save_col, "row": spawn_row, "target_scene": ""},
+        "exit_door": {"col": exit_col, "row": exit_row, "target_scene": ""},
     }
 
 
