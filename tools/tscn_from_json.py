@@ -51,9 +51,11 @@ _LE = (0, 1); _CS = (1, 1); _RE = (2, 1)
 _BL = (0, 2); _BE = (1, 2); _BR = (2, 2)
 _BAR_L = (0, 3); _BAR_M = (1, 3); _BAR_R = (2, 3)
 
-# ExtraTiles (source 1) — floating platform + wood bridge
+# ExtraTiles (source 1) — floating platform + wood bridge + scaffold
 _FP_L = (2, 0); _FP_M = (3, 0); _FP_R = (4, 0)
-_BR_L = (0, 4); _BR_M = (2, 4); _BR_R = (3, 4)   # wood bridge left / mid(no support) / right
+_BR_L = (0, 4); _BR_M = (1, 4); _BR_R = (3, 4)   # wood bridge left / mid(connects to scaffold) / right
+_SCAF = (4, 4)                                    # wood scaffold post (hangs under the deck)
+_SCAFFOLD_DROP = 3                                # post rows hung beneath a bridge for support
 
 # ── Prop asset paths ──────────────────────────────────────────────────────────
 _PROP_PATHS = {
@@ -74,6 +76,12 @@ _PROP_PATHS = {
 # Props whose feet should rest on the floor rather than being tile-centred.
 # Value is source-pixel height; position_y = (row+1)*48 - (height*3)//2
 _TALL_PROPS = {"tree": 80}
+
+# Collectible items (incentives) — rendered tile-centred above their platform.
+_ITEM_PATHS = {
+    "coin":  "res://assets/items/coin.png",
+    "chest": "res://assets/items/chest.png",
+}
 
 
 def _blob_tile(c, r, solid):
@@ -129,6 +137,10 @@ def _expand_shapes(shapes: list) -> list:
             for c in range(s["col_start"], s["col_end"] + 1):
                 ax, ay = _BR_L if c == s["col_start"] else _BR_R if c == s["col_end"] else _BR_M
                 cells[(c, r)] = (1, ax, ay)
+                # hang scaffold posts beneath the deck for visible support; only
+                # where there's empty space (don't paint over terrain below)
+                for dr in range(1, _SCAFFOLD_DROP + 1):
+                    cells.setdefault((c, r + dr), (1, *_SCAF))
         else:
             raise ValueError(f"Unknown terrain shape type: {t!r}")
     return [(c, r, src, ax, ay) for (c, r), (src, ax, ay) in sorted(cells.items())]
@@ -205,7 +217,14 @@ def build_tscn(spec: dict) -> str:
     prop_resources = [
         ('Texture2D', _PROP_PATHS[pt], f"t_{pt}") for pt in prop_types_needed
     ]
-    all_resources = base_resources + prop_resources
+    item_types_needed = list(dict.fromkeys(it["type"] for it in spec.get("items", [])))
+    missing_items = [it for it in item_types_needed if it not in _ITEM_PATHS]
+    if missing_items:
+        raise ValueError(f"Unknown item type(s): {missing_items}")
+    item_resources = [
+        ('Texture2D', _ITEM_PATHS[it], f"i_{it}") for it in item_types_needed
+    ]
+    all_resources = base_resources + prop_resources + item_resources
     n_ext = len(all_resources)
     n_sub = 3  # atlas0, atlas1, tileset
     load_steps = n_ext + n_sub
@@ -235,6 +254,19 @@ texture_filter = 1
 scale = Vector2(3, 3)
 position = Vector2({px}, {py})
 texture = ExtResource("t_{p['type']}")""")
+
+    # Item nodes (coins/chests) — tile-centred above their platform
+    item_nodes = []
+    for i, it in enumerate(spec.get("items", [])):
+        ix = float(it["col"] * 48 + 24)
+        iy = float(it["row"] * 48 + 24)
+        nname = f"{it['type'].capitalize()}{i}"
+        item_nodes.append(f"""
+[node name="{nname}" type="Sprite2D" parent="Items"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2({ix}, {iy})
+texture = ExtResource("i_{it['type']}")""")
 
     # Enemy nodes
     enemy_nodes = []
@@ -308,6 +340,9 @@ tile_set = SubResource("tileset")
 [node name="Props" type="Node2D" parent="."]
 z_index = -1
 {"".join(prop_nodes)}
+
+[node name="Items" type="Node2D" parent="."]
+{"".join(item_nodes)}
 
 [node name="Player" parent="." instance=ExtResource("player")]
 position = Vector2({spawn_x}, {spawn_y})

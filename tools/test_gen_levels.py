@@ -146,6 +146,38 @@ def test_no_terrain_at_or_below_waterline():
             assert r < wl, (i, c, r, wl)
 
 
+def test_min_platform_width():
+    # no single-tile blocks: every solid_block spans at least 2 columns
+    rng = random.Random(11)
+    for i in range(30):
+        for s in generate_level(rng, i)["terrain_shapes"]:
+            if "row_start" in s:
+                assert s["col_end"] - s["col_start"] + 1 >= 2, (i, s)
+
+
+def test_items_reward_exploration():
+    # coins and chests appear and sit on a platform (so the player must reach them)
+    rng = random.Random(12)
+    saw_coin = saw_chest = False
+    for i in range(20):
+        spec = generate_level(rng, i)
+        cells = _terrain_cells(spec)
+        for it in spec.get("items", []):
+            assert it["type"] in ("coin", "chest"), it
+            assert (it["col"], it["row"] + 1) in cells, (i, it)
+            saw_coin |= it["type"] == "coin"
+            saw_chest |= it["type"] == "chest"
+    assert saw_coin and saw_chest
+
+
+def test_spec_with_items_converts():
+    spec = generate_level(random.Random(13), 0)
+    assert spec["items"], "expected items"
+    tscn = build_tscn(spec)
+    assert 'name="Items"' in tscn
+    assert "res://assets/items/coin.png" in tscn or "res://assets/items/chest.png" in tscn
+
+
 if __name__ == "__main__":
     for _name, _fn in sorted(globals().items()):
         if _name.startswith("test_") and callable(_fn):

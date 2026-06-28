@@ -43,8 +43,11 @@ MAX_THICK = 3   # platforms are small/medium: at most 3 tiles thick (no tall pil
 
 
 def _add_rect(terrain, placed, top, c0, c1, thick, W, waterline_row):
-    """Add one small/medium solid platform; record its top surface in `placed`."""
+    """Add one small/medium solid platform (min width 2 — no single-tile blocks)."""
     c0, c1 = max(0, c0), min(W - 1, c1)
+    if c1 - c0 < 1:                      # bump single-tile blocks up to width 2
+        c1 = min(W - 1, c0 + 1)
+        c0 = max(0, c1 - 1)
     if c1 < c0:
         return None
     top = max(1, min(top, waterline_row - 1))
@@ -83,65 +86,71 @@ def _add_stairs(rng, terrain, placed, top, c0, w, W, waterline_row, lo):
 
 
 def generate_level(rng, index):
-    # A connected field of small/medium platforms spread across BOTH axes — each
-    # placed within jump reach of an existing one, so the player can hop between
-    # them. Less linear and not built from tall pillars.
+    # A base ground level (with jumpable holes that drop to the water) plus a
+    # field of small/medium platforms floating above it — complex across BOTH
+    # axes. Coins/chests sit on the high platforms to reward climbing.
     W = rng.randint(50, 110)
-    H = rng.randint(16, 24)
+    H = rng.randint(18, 26)
     waterline_row = H - 1
-    lo = waterline_row - 2          # lowest platform surface (just above water)
-    hi = 2                          # highest surface
-    GAP = MAX_GAP_TILES             # ~4 lateral jump reach
-    RISE = MAX_RISE_TILES           # ~4 vertical reach (double jump)
-
-    def reach_top(base_top, dy):
-        return max(hi, min(lo, base_top + dy))
+    ground_top = waterline_row - 3      # 3-thick base ground sits just above water
+    hi = 2                              # highest platform surface
+    GAP = MAX_GAP_TILES                 # ~4 lateral reach
+    RISE = MAX_RISE_TILES               # ~4 vertical reach (double jump)
 
     terrain, placed, bridges = [], [], []
-    cur = _add_rect(terrain, placed, lo, 0, rng.randint(3, 6), rng.randint(1, MAX_THICK),
-                    W, waterline_row)
 
-    x = cur["c1"]
-    while x < W - 7:
-        base = rng.choice(placed[-3:])                 # build off a recent platform
+    # 1. base ground with jumpable holes (a hole exposes the water below)
+    c = 0
+    while c < W:
+        run = min(rng.randint(6, 16), W - c)
+        _add_rect(terrain, placed, ground_top, c, c + run - 1, 3, W, waterline_row)
+        c += run
+        if c < W - 3:
+            c += rng.randint(2, GAP)            # hole
+    if placed[-1]["c1"] < W - 1:                # exit needs ground at the right edge
+        _add_rect(terrain, placed, ground_top, W - rng.randint(4, 8), W - 1, 3, W, waterline_row)
+    n_ground = len(placed)
+
+    # 2. floating field above the ground — reachable by jumping, spread vertically
+    for _ in range(W // 6):
+        base = rng.choice(placed)
         gap = rng.randint(2, GAP)
-        top = reach_top(base["top"], rng.randint(-RISE, RISE))
-        c0 = base["c1"] + gap
+        c0 = base["c1"] + gap if rng.random() < 0.5 else base["c0"] - gap - rng.randint(2, 5)
+        top = max(hi, min(ground_top - 2, base["top"] - rng.randint(1, RISE)))
         w = rng.randint(2, 6)
         roll = rng.random()
         if roll < 0.18:
             cur = _add_L(rng, terrain, placed, top, c0, w, W, waterline_row)
         elif roll < 0.33:
-            cur = _add_stairs(rng, terrain, placed, top, c0, w, W, waterline_row, lo)
+            cur = _add_stairs(rng, terrain, placed, top, c0, w, W, waterline_row, ground_top - 2)
         else:
             cur = _add_rect(terrain, placed, top, c0, c0 + w - 1,
                             rng.randint(1, MAX_THICK), W, waterline_row)
-        if cur is None:
-            x += 3
-            continue
-        # wood bridge spanning a same-height gap we just crossed
-        if abs(top - base["top"]) <= 1 and gap >= 2 and rng.random() < 0.5:
-            bridges.append({"type": "bridge", "row": base["top"],
-                            "col_start": base["c1"] + 1, "col_end": c0 - 1})
-        # vertical complexity: sometimes stack a small ledge above
-        if rng.random() < 0.45:
-            up = reach_top(top, -rng.randint(2, RISE))
-            _add_rect(terrain, placed, up, c0 + rng.randint(-2, 1),
-                      c0 + rng.randint(1, 4), 1, W, waterline_row)
-        x = max(x + 2, cur["c1"])
-
-    cur = _add_rect(terrain, placed, reach_top(lo, -rng.randint(0, 6)),
-                    W - rng.randint(3, 6), W - 1, rng.randint(1, MAX_THICK), W, waterline_row)
+        if cur and gap >= 2 and abs(top - base["top"]) <= 1:
+            a, b = sorted((base["c1"], cur["c0"]))
+            if b - a >= 2 and rng.random() < 0.4:
+                bridges.append({"type": "bridge", "row": top, "col_start": a + 1, "col_end": b - 1})
     terrain += bridges
+    floating = placed[n_ground:]
 
-    first, last = placed[0], cur
-    spawn_col, spawn_row = first["c0"], first["top"] - 1
-    exit_col, exit_row = last["c1"], last["top"] - 1
+    spawn_col = placed[0]["c0"]
+    exit_col = W - 1
     save_col = spawn_col
     reserved = {spawn_col, save_col, exit_col}
 
+    # 3. coins/chests reward climbing — on the highest floating platforms
+    items = []
+    high = sorted(floating, key=lambda p: p["top"])      # highest (smallest row) first
+    if high:                                             # chest on the highest platform
+        tp = high[0]
+        items.append({"type": "chest", "col": (tp["c0"] + tp["c1"]) // 2, "row": tp["top"] - 1})
+    for p in high[1: 1 + rng.randint(3, 6)]:             # coins on the next-highest ones
+        items.append({"type": "coin", "col": (p["c0"] + p["c1"]) // 2, "row": p["top"] - 1})
+    item_cols = {it["col"] for it in items}
+
+    # 4. enemies on platform tops, clear of doors/spawn and item tiles
     spots = [(c, p["top"]) for p in placed for c in range(p["c0"], p["c1"] + 1)]
-    enemy_spots = [(c, t) for (c, t) in spots if c not in reserved]
+    enemy_spots = [(c, t) for (c, t) in spots if c not in reserved and c not in item_cols]
     rng.shuffle(enemy_spots)
     n = min(rng.randint(2, 6), len(enemy_spots))
     enemies = [{"col": c, "row": t - 1} for (c, t) in enemy_spots[:n]]
@@ -152,12 +161,13 @@ def generate_level(rng, index):
         "width_tiles": W,
         "height_tiles": H,
         "waterline_row": waterline_row,
-        "player_spawn": {"col": spawn_col, "row": spawn_row},
+        "player_spawn": {"col": spawn_col, "row": ground_top - 1},
         "terrain_shapes": terrain,
         "props": [],
+        "items": items,
         "enemies": enemies,
-        "save_door": {"col": save_col, "row": spawn_row, "target_scene": ""},
-        "exit_door": {"col": exit_col, "row": exit_row, "target_scene": ""},
+        "save_door": {"col": save_col, "row": ground_top - 1, "target_scene": ""},
+        "exit_door": {"col": exit_col, "row": ground_top - 1, "target_scene": ""},
     }
 
 
