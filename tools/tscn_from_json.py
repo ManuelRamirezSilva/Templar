@@ -76,54 +76,41 @@ _TALL_PROPS = {"tree": 80}
 
 
 def _expand_shapes(shapes: list) -> list:
-    """Expand terrain_shapes into a flat list of (col, row, src, ax, ay)."""
-    cells = []
+    """Expand terrain_shapes into a flat, de-duplicated, column-major list of
+    (col, row, src, ax, ay). A tile cell can hold only one tile, so overlapping
+    shapes are resolved last-shape-wins."""
+    cells = {}
     for s in shapes:
         t = s["type"]
         if t == "floor_bar":
             r = s["row"]
             for c in range(s["col_start"], s["col_end"] + 1):
-                if c == s["col_start"]:
-                    ax, ay = _BAR_L
-                elif c == s["col_end"]:
-                    ax, ay = _BAR_R
-                else:
-                    ax, ay = _BAR_M
-                cells.append((c, r, 0, ax, ay))
-
+                ax, ay = _BAR_L if c == s["col_start"] else _BAR_R if c == s["col_end"] else _BAR_M
+                cells[(c, r)] = (0, ax, ay)
         elif t == "floating_platform":
             r = s["row"]
             for c in range(s["col_start"], s["col_end"] + 1):
-                if c == s["col_start"]:
-                    ax, ay = _FP_L
-                elif c == s["col_end"]:
-                    ax, ay = _FP_R
-                else:
-                    ax, ay = _FP_M
-                cells.append((c, r, 1, ax, ay))
-
+                ax, ay = _FP_L if c == s["col_start"] else _FP_R if c == s["col_end"] else _FP_M
+                cells[(c, r)] = (1, ax, ay)
         elif t == "solid_block":
             r0, r1 = s["row_start"], s["row_end"]
             c0, c1 = s["col_start"], s["col_end"]
             for r in range(r0, r1 + 1):
                 for c in range(c0, c1 + 1):
-                    top   = r == r0
-                    bot   = r == r1
-                    left  = c == c0
-                    right = c == c1
-                    if   top  and left:  ax, ay = _TL
-                    elif top  and right: ax, ay = _TR
-                    elif bot  and left:  ax, ay = _BL
-                    elif bot  and right: ax, ay = _BR
+                    top, bot, left, right = r == r0, r == r1, c == c0, c == c1
+                    if   top and left:   ax, ay = _TL
+                    elif top and right:  ax, ay = _TR
+                    elif bot and left:   ax, ay = _BL
+                    elif bot and right:  ax, ay = _BR
                     elif top:            ax, ay = _TE
                     elif bot:            ax, ay = _BE
                     elif left:           ax, ay = _LE
                     elif right:          ax, ay = _RE
                     else:                ax, ay = _CS
-                    cells.append((c, r, 0, ax, ay))
+                    cells[(c, r)] = (0, ax, ay)
         else:
             raise ValueError(f"Unknown terrain shape type: {t!r}")
-    return cells
+    return [(c, r, src, ax, ay) for (c, r), (src, ax, ay) in sorted(cells.items())]
 
 
 def _atlas0_block() -> str:
