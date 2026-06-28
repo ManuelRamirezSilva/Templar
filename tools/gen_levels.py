@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Procedurally generate valid Templar level JSON specs for the VLM dataset.
+"""Procedurally generate Templar level JSON specs for the VLM dataset.
 
-Gaps and platform heights are bounded by the player's real jump physics
-(scripts/player.gd) so generated levels are actually traversable.
+Each level is a base ground level (with jumpable water holes) plus a field of
+small/medium floating platforms above it, spread across both axes. Terrain is
+`solid_block` masses (blob-autotiled) + one-row `floating_platform` ledges +
+wooden `bridge` spans; complex shapes (L / stairs) are kept >=2 tiles thick and
+islands are >=1 tile apart. No decorative props (added downstream); coins/chests
+(`items`) sit on the highest platforms to reward climbing. Jump physics
+(scripts/player.gd) set soft reach bounds — playability is not guaranteed (the
+real pipeline starts from user drawings), only plausible, jumpable spacing.
 """
 import os
 import json

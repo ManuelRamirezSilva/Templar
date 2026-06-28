@@ -280,13 +280,16 @@ target_scene = "res://scenes/level2.tscn"
 Atlas coordinates match the tables in `tilemap_terrain_schema_GrassLand.md` and `tileset_47_structure.md`.
 
 > **Dataset generation note (2026-06-28):** the procedural generator
-> (`tools/gen_levels.py`) now emits **no props** — decorative props (trees,
-> bushes, flowers, stones) are added downstream with the background, so generated
-> dataset levels carry `"props": []`. Terrain is built from `solid_block`
-> (filled 2D ground masses and floating islands) and one-row `floating_platform`
-> ledges; `floor_bar` is no longer generated (still supported by the converter).
-> Props remain fully supported in this schema and the converter for hand-authored
-> and downstream levels.
+> (`tools/gen_levels.py`) emits a base **ground level with jumpable water holes**
+> plus a field of separated floating platforms. Terrain uses `solid_block`
+> (filled 2D masses, blob-autotiled — touching cells integrate, concave
+> L-junctions get inner corners), one-row `floating_platform` ledges, and wooden
+> `bridge` spans (`{"type":"bridge","row","col_start","col_end"}`); `floor_bar` is
+> no longer generated. It emits **no props** (`"props": []` — decoration is added
+> downstream) and adds an **`items`** list of collectibles —
+> `{"type":"coin"|"chest","col","row"}` — placed on the highest platforms to
+> reward exploration. Props remain supported in this schema and the converter for
+> hand-authored / downstream levels.
 
 ---
 

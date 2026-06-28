@@ -102,7 +102,8 @@ def score_level(pred, truth, tol=2):
         "spawn_dist": _dist(_pt(pred["player_spawn"]), _pt(truth["player_spawn"]))
             if pred.get("player_spawn") else None,
         "enemies": point_scores(pred.get("enemies", []), truth["enemies"], tol),
-        "props": prop_scores(pred.get("props", []), truth["props"], tol),
+        "props": prop_scores(pred.get("props", []), truth.get("props", []), tol),
+        "items": prop_scores(pred.get("items", []), truth.get("items", []), tol),
         "exit_door": door_scores(pred.get("exit_door"), truth.get("exit_door"), tol),
         "save_door": door_scores(pred.get("save_door"), truth.get("save_door"), tol),
         "dims_ok": {
@@ -119,6 +120,7 @@ def _selfcheck():
         "player_spawn": {"col": 1, "row": 5},
         "terrain_shapes": [{"type": "floor_bar", "row": 6, "col_start": 0, "col_end": 4}],
         "props": [{"type": "tree", "col": 3, "row": 5}],
+        "items": [{"type": "coin", "col": 2, "row": 4}, {"type": "chest", "col": 4, "row": 4}],
         "enemies": [{"col": 2, "row": 5}],
         "save_door": {"col": 1, "row": 5}, "exit_door": {"col": 4, "row": 5},
     }
@@ -127,6 +129,7 @@ def _selfcheck():
     assert s["spawn_dist"] == 0
     assert s["enemies"]["recall"] == 1.0
     assert s["props"]["type_acc"] == 1.0
+    assert s["items"]["recall"] == 1.0 and s["items"]["type_acc"] == 1.0
     assert s["exit_door"]["hit"]
     bad = json.loads(json.dumps(truth))
     bad["terrain_shapes"] = [{"type": "floor_bar", "row": 2, "col_start": 7, "col_end": 9}]
@@ -193,11 +196,11 @@ def score_all(truth_dir, pred_dir, mapping_path):
         rows.append((name, score_level(pred, json.load(open(truth_path)))))
 
     print("\n%-9s %6s %6s %6s %7s %7s %6s" %
-          ("level", "t.IoU", "t.rTol", "spawn", "enem.R", "prop.R", "exitD"))
+          ("level", "t.IoU", "t.rTol", "spawn", "enem.R", "item.R", "exitD"))
     for name, s in rows:
         print("%-9s %6.2f %6.2f %6s %7.2f %7.2f %6s" % (
             name, s["terrain"]["iou"], s["terrain"]["recall_row_tol"],
-            s["spawn_dist"], s["enemies"]["recall"], s["props"]["recall"],
+            s["spawn_dist"], s["enemies"]["recall"], s["items"]["recall"],
             "hit" if s["exit_door"]["hit"] else "MISS"))
 
     agg = {
@@ -207,8 +210,9 @@ def score_all(truth_dir, pred_dir, mapping_path):
         "spawn_dist": _mean([s["spawn_dist"] for _, s in rows]),
         "enemy_recall": _mean([s["enemies"]["recall"] for _, s in rows]),
         "enemy_precision": _mean([s["enemies"]["precision"] for _, s in rows]),
-        "prop_recall": _mean([s["props"]["recall"] for _, s in rows]),
-        "prop_type_acc": _mean([s["props"]["type_acc"] for _, s in rows]),
+        "item_recall": _mean([s["items"]["recall"] for _, s in rows]),
+        "item_precision": _mean([s["items"]["precision"] for _, s in rows]),
+        "item_type_acc": _mean([s["items"]["type_acc"] for _, s in rows]),
         "exit_door_hit_rate": _mean([1.0 if s["exit_door"]["hit"] else 0.0 for _, s in rows]),
         "waterline_acc": _mean([1.0 if s["dims_ok"]["waterline"] else 0.0 for _, s in rows]),
         "dims_wh_acc": _mean([1.0 if (s["dims_ok"]["width"] and s["dims_ok"]["height"]) else 0.0
