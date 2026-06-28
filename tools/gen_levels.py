@@ -96,16 +96,32 @@ def generate_level(rng, index):
     bars = _floor_bars(rng, W, floor_row)
     first, last = bars[0], bars[-1]
 
-    def on_bar(bar):
-        return rng.randint(bar["col_start"], bar["col_end"])
-
-    props = [{"type": rng.choice(PROP_TYPES), "col": on_bar(rng.choice(bars)),
-              "row": surface_row} for _ in range(rng.randint(2, 8))]
-    enemies = [{"col": on_bar(rng.choice(bars)), "row": surface_row}
-               for _ in range(rng.randint(1, 5))]
-
+    # Reserve the spawn and door tiles so props/enemies never occlude the
+    # player start, the exit (end) door, or the save door in the screenshot —
+    # those are VLM prediction targets and must stay visible.
+    spawn_col = min(first["col_end"], 2)
     save_col = min(first["col_end"], first["col_start"] + 1)
     exit_col = last["col_end"] if last["col_start"] == last["col_end"] else last["col_end"] - 1
+    reserved = {spawn_col, save_col, exit_col}
+
+    def on_bar_clear(bar, blocked):
+        """Random column on `bar` that isn't a blocked tile (None if all blocked)."""
+        free = [c for c in range(bar["col_start"], bar["col_end"] + 1) if c not in blocked]
+        return rng.choice(free) if free else None
+
+    enemies = []
+    for _ in range(rng.randint(1, 5)):
+        c = on_bar_clear(rng.choice(bars), reserved)
+        if c is not None:
+            enemies.append({"col": c, "row": surface_row})
+    enemy_cols = {e["col"] for e in enemies}
+
+    props = []
+    for _ in range(rng.randint(2, 8)):
+        # also keep props off enemy tiles so the mobs stay visible
+        c = on_bar_clear(rng.choice(bars), reserved | enemy_cols)
+        if c is not None:
+            props.append({"type": rng.choice(PROP_TYPES), "col": c, "row": surface_row})
 
     return {
         "name": "level%03d" % index,
@@ -113,7 +129,7 @@ def generate_level(rng, index):
         "width_tiles": W,
         "height_tiles": H,
         "waterline_row": waterline_row,
-        "player_spawn": {"col": min(first["col_end"], 2), "row": surface_row},
+        "player_spawn": {"col": spawn_col, "row": surface_row},
         "terrain_shapes": bars + _platforms(rng, W, floor_row),
         "props": props,
         "enemies": enemies,

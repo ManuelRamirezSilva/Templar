@@ -59,6 +59,24 @@ def test_first_and_last_floor_reach_edges():
     assert bars[-1]["col_end"] == spec["width_tiles"] - 1
 
 
+def test_props_and_enemies_clear_of_doors_and_spawn():
+    # The player start, save door and exit door tiles must never have a prop or
+    # an enemy on them, so they stay visible for the VLM to predict.
+    rng = random.Random(0)
+    for i in range(100):
+        spec = generate_level(rng, i)
+        reserved = {
+            spec["player_spawn"]["col"],
+            spec["save_door"]["col"],
+            spec["exit_door"]["col"],
+        }
+        sr = spec["player_spawn"]["row"]
+        for p in spec["props"]:
+            assert not (p["row"] == sr and p["col"] in reserved), (i, "prop", p)
+        for e in spec["enemies"]:
+            assert not (e["row"] == sr and e["col"] in reserved), (i, "enemy", e)
+
+
 if __name__ == "__main__":
     for _name, _fn in sorted(globals().items()):
         if _name.startswith("test_") and callable(_fn):
