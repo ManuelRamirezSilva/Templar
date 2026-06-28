@@ -279,6 +279,15 @@ target_scene = "res://scenes/level2.tscn"
 `tileset` 0 = `Grassland_Terrain_47Tiles`, 1 = `Grassland_Terrain_ExtraTiles`.
 Atlas coordinates match the tables in `tilemap_terrain_schema_GrassLand.md` and `tileset_47_structure.md`.
 
+> **Dataset generation note (2026-06-28):** the procedural generator
+> (`tools/gen_levels.py`) now emits **no props** — decorative props (trees,
+> bushes, flowers, stones) are added downstream with the background, so generated
+> dataset levels carry `"props": []`. Terrain is built from `solid_block`
+> (filled 2D ground masses and floating islands) and one-row `floating_platform`
+> ledges; `floor_bar` is no longer generated (still supported by the converter).
+> Props remain fully supported in this schema and the converter for hand-authored
+> and downstream levels.
+
 ---
 
 ## 8. Minimal `.tscn` skeleton

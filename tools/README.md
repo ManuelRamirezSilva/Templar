@@ -19,6 +19,9 @@ godot --path . res://tools/capture.tscn
 Output: `dataset/levelNNN.png` + `dataset/levelNNN.json` pairs.
 `dataset/` is git-ignored — it is fully reproducible from the seed.
 
+Generated levels have varied-height ground, 2D solid chunks and floating islands,
+and **no decorative props** (props are added downstream with the background).
+
 If Godot is installed as a Flatpak, step 3 is:
 
 ```bash
