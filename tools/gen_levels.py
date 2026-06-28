@@ -71,6 +71,8 @@ def _floor_bars(rng, W, floor_row):
 
 
 def _platforms(rng, W, floor_row):
+    # ponytail: platforms are decorative, not guaranteed reachable. The floor
+    # path is jumpable end-to-end, so a level is always clearable without them.
     out = []
     for _ in range(rng.randint(0, 4)):
         rise = rng.randint(2, MAX_RISE_TILES)

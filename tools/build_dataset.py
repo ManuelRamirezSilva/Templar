@@ -18,14 +18,18 @@ def build_dataset(levels_dir="dataset/levels", out_dir="scenes/_dataset"):
     ok = 0
     failed = []
     for path in sorted(glob.glob(os.path.join(levels_dir, "*.json"))):
-        with open(path) as f:
-            spec = json.load(f)
+        # load is inside the try so a JSON syntax error (the likeliest
+        # agent-authored failure) is skipped too, not just a schema error
         try:
+            with open(path) as f:
+                spec = json.load(f)
             tscn = build_tscn(spec)
         except Exception as exc:                      # malformed spec -> skip
             failed.append((path, repr(exc)))
             continue
-        name = spec.get("name") or os.path.splitext(os.path.basename(path))[0]
+        # name the tscn by file stem (not spec["name"]) — capture_levels.gd
+        # loads it by the JSON file stem, so the two must agree
+        name = os.path.splitext(os.path.basename(path))[0]
         with open(os.path.join(out_dir, name + ".tscn"), "w") as f:
             f.write(tscn)
         ok += 1
