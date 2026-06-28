@@ -27,3 +27,22 @@ def test_recall_row_tol():
     s = terrain_scores(a, b)
     assert s["iou"] == 0.0
     assert s["recall_row_tol"] == 1.0
+
+
+from vlm_spike import match_points, score_level, _selfcheck
+
+
+def test_match_points_within_tol():
+    pred = [{"col": 2, "row": 5}, {"col": 9, "row": 1}]
+    truth = [{"col": 3, "row": 5}]
+    tp, mean_d, matched = match_points(pred, truth, tol=2)
+    assert tp == 1 and matched == [(0, 0)]
+
+
+def test_match_points_out_of_tol():
+    tp, _, _ = match_points([{"col": 9, "row": 9}], [{"col": 0, "row": 0}], tol=2)
+    assert tp == 0
+
+
+def test_score_level_selfcheck():
+    _selfcheck()   # asserts perfect-vs-degraded internally; raises on regression
