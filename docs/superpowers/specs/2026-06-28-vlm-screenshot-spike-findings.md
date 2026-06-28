@@ -114,3 +114,64 @@ python3 tools/vlm_spike.py score      # -> dataset/predictions/scores.json
 ```
 
 Raw scores: `dataset/predictions/scores.json` (git-ignored; reproducible).
+
+---
+
+# Addendum — re-run on the richer dataset (2026-06-28)
+
+After Sub-project A′ (`2026-06-28-richer-level-generator-design.md`) the dataset
+changed substantially: **verticality + 2D `solid_block` chunks/islands**, **no
+decorative props**, and the VLM prompt now **supplies the grid dimensions** (the
+fix this findings doc recommended). Same 12-level / blind-subagent / Sonnet setup.
+
+## Aggregate comparison
+
+| metric | flat levels (props, grid computed) | richer levels (no props, grid supplied) |
+|---|---|---|
+| terrain IoU (strict) | 0.65 | **0.42** |
+| terrain recall (±1 row) | 0.67 | **0.72** |
+| player-spawn error (tiles) | 3.33 | **1.42** |
+| width&height exact | 0.75 | **1.00** |
+| enemy recall | 0.64 | 0.35 |
+| exit-door hit rate | 0.67 | 0.33 |
+| waterline exact | 0.67 | 0.00 |
+
+(Mean terrain precision 0.55 / recall 0.62 on the richer set; per-level
+`n_pred ≈ n_truth`, so the model gets the cell *count* roughly right but not the
+exact alignment.)
+
+## What this shows
+
+1. **The grid-dims fix worked, decisively.** Supplying `W×H` took dimension
+   accuracy 75% → **100%**, eliminated every coordinate-frame collapse, and cut
+   spawn error 3.3 → **1.4 tiles**. The dominant failure mode from the first run
+   is gone — the spike's recommendation is validated.
+
+2. **Strict terrain IoU dropped (0.65 → 0.42) but row-tolerant recall rose
+   (0.72).** The model reads *where* terrain is — pillars, plateaus, islands,
+   ledges, ~72% correct within ±1 row — but the **exact filled 2D extent** of tall
+   solid masses (their precise top, bottom, and width) is imprecise. With the new
+   `solid_block` target you must nail four bounds per mass, and strict cell IoU
+   punishes a pillar that is one row too short or one column too narrow. This is
+   the real, expected difficulty of the richer representation, and it is the
+   frontier to attack next.
+
+3. **Small sprites on busy scenes are harder.** Enemy recall (0.35) and exit-door
+   detection (0.33) fell on the taller, more cluttered levels — turtles and the
+   small door sprite are easy to miss among many pillars.
+
+4. **Waterline exact-match is 0.00 but irrelevant.** The model misjudges the exact
+   water row by 1–2; it is always `height_tiles − 1` by construction, so it is
+   trivially derivable and not worth optimizing.
+
+## Takeaways for Sub-project B (stylization)
+
+- Structurally the path is robust even on hard geometry: correct frame, good spawn
+  localization, ~72% terrain structure. The pipeline does not fall apart.
+- The hard problem is **precise 2D extent of solid masses** and **small-sprite
+  detection**. Sketches will make both harder, so B should plan for it.
+- Concrete lever: because row-tolerant terrain recall (0.72) far exceeds strict
+  IoU (0.42), a **surface/heightmap terrain target** (predict the top profile of
+  each mass, which the model reads well) instead of exact filled rectangles would
+  likely recover most of the lost IoU. Worth prototyping before/with B.
+
