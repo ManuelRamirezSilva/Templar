@@ -111,22 +111,32 @@ def generate_level(rng, index):
         _add_rect(terrain, placed, ground_top, W - rng.randint(4, 8), W - 1, 3, W, waterline_row)
     n_ground = len(placed)
 
-    # 2. floating field above the ground — reachable by jumping, spread vertically
-    for _ in range(W // 6):
+    # 2. dense floating field above the ground — many small/medium platforms
+    #    reachable by jumping, spread across BOTH axes for vertical + lateral
+    #    complexity (build off any existing platform, bias upward)
+    for _ in range(W // 3):
         base = rng.choice(placed)
         gap = rng.randint(2, GAP)
         c0 = base["c1"] + gap if rng.random() < 0.5 else base["c0"] - gap - rng.randint(2, 5)
         top = max(hi, min(ground_top - 2, base["top"] - rng.randint(1, RISE)))
         w = rng.randint(2, 6)
         roll = rng.random()
-        if roll < 0.18:
+        if roll < 0.2:
             cur = _add_L(rng, terrain, placed, top, c0, w, W, waterline_row)
-        elif roll < 0.33:
+        elif roll < 0.38:
             cur = _add_stairs(rng, terrain, placed, top, c0, w, W, waterline_row, ground_top - 2)
         else:
             cur = _add_rect(terrain, placed, top, c0, c0 + w - 1,
                             rng.randint(1, MAX_THICK), W, waterline_row)
-        if cur and gap >= 2 and abs(top - base["top"]) <= 1:
+        if cur is None:
+            continue
+        # vertical web: often stack another ledge above, building height
+        if rng.random() < 0.5:
+            _add_rect(terrain, placed, max(hi, cur["top"] - rng.randint(2, RISE)),
+                      cur["c0"] + rng.randint(-1, 2), cur["c0"] + rng.randint(2, 5),
+                      1, W, waterline_row)
+        # wood bridge across a same-height gap
+        if gap >= 2 and abs(top - base["top"]) <= 1:
             a, b = sorted((base["c1"], cur["c0"]))
             if b - a >= 2 and rng.random() < 0.4:
                 bridges.append({"type": "bridge", "row": top, "col_start": a + 1, "col_end": b - 1})
@@ -139,13 +149,18 @@ def generate_level(rng, index):
     reserved = {spawn_col, save_col, exit_col}
 
     # 3. coins/chests reward climbing — on the highest floating platforms
+    # rewards scale with difficulty: chest on the highest platform, and more coins
+    # the higher (harder to reach) the platform.
     items = []
     high = sorted(floating, key=lambda p: p["top"])      # highest (smallest row) first
-    if high:                                             # chest on the highest platform
+    if high:
         tp = high[0]
         items.append({"type": "chest", "col": (tp["c0"] + tp["c1"]) // 2, "row": tp["top"] - 1})
-    for p in high[1: 1 + rng.randint(3, 6)]:             # coins on the next-highest ones
-        items.append({"type": "coin", "col": (p["c0"] + p["c1"]) // 2, "row": p["top"] - 1})
+    for rank, p in enumerate(high[1: 1 + rng.randint(5, 8)]):
+        n_coins = 2 if rank < 3 else 1                   # highest reachable ledges get a cluster
+        cx = (p["c0"] + p["c1"]) // 2
+        for j in range(min(n_coins, p["c1"] - p["c0"] + 1)):
+            items.append({"type": "coin", "col": min(p["c1"], cx + j), "row": p["top"] - 1})
     item_cols = {it["col"] for it in items}
 
     # 4. enemies on platform tops, clear of doors/spawn and item tiles

@@ -51,11 +51,11 @@ _LE = (0, 1); _CS = (1, 1); _RE = (2, 1)
 _BL = (0, 2); _BE = (1, 2); _BR = (2, 2)
 _BAR_L = (0, 3); _BAR_M = (1, 3); _BAR_R = (2, 3)
 
-# ExtraTiles (source 1) — floating platform + wood bridge + scaffold
+# ExtraTiles (source 1) — floating platform + wood bridge (deck only).
+# Scaffolding/supports are decoration added downstream, kept out of the dataset
+# so the bare deck can't confuse the VLM.
 _FP_L = (2, 0); _FP_M = (3, 0); _FP_R = (4, 0)
-_BR_L = (0, 4); _BR_M = (1, 4); _BR_R = (3, 4)   # wood bridge left / mid(connects to scaffold) / right
-_SCAF = (4, 4)                                    # wood scaffold post (hangs under the deck)
-_SCAFFOLD_DROP = 3                                # post rows hung beneath a bridge for support
+_BR_L = (0, 4); _BR_M = (2, 4); _BR_R = (3, 4)   # wood bridge left / mid(no support) / right
 
 # ── Prop asset paths ──────────────────────────────────────────────────────────
 _PROP_PATHS = {
@@ -85,21 +85,69 @@ _ITEM_PATHS = {
 
 
 def _blob_tile(c, r, solid):
-    """9-tile (47-blob subset) pick for a solid cell from its 4 neighbours, so
-    touching solid_blocks merge into one mass with correct grass-top/edges."""
-    top = (c, r - 1) not in solid
-    bot = (c, r + 1) not in solid
-    left = (c - 1, r) not in solid
-    right = (c + 1, r) not in solid
-    if   top and left:   return _TL
-    elif top and right:  return _TR
-    elif bot and left:   return _BL
-    elif bot and right:  return _BR
-    elif top:            return _TE
-    elif bot:            return _BE
-    elif left:           return _LE
-    elif right:          return _RE
-    return _CS
+    """Full 47-tile blob autotile pick from 8 neighbours (per
+    docs/environment/tileset_47_structure.md), so masses tile with correct edges,
+    outer corners AND inner (concave) corners — e.g. where a descending wall meets
+    an adjacent floor (L junction)."""
+    def s(dc, dr):
+        return (c + dc, r + dr) in solid
+    U, D, L, R = s(0, -1), s(0, 1), s(-1, 0), s(1, 0)
+    UL, UR, DL, DR = s(-1, -1), s(1, -1), s(-1, 1), s(1, 1)
+    n = U + D + L + R
+    if n == 0:
+        return (3, 3)                                  # isolated
+    if n == 1:
+        if D: return (3, 0)                            # pillar top
+        if U: return (3, 2)                            # pillar bottom
+        if R: return (0, 3)                            # bar left end
+        return (2, 3)                                  # bar right end
+    if n == 2:
+        if U and D: return (3, 1)                      # pillar middle
+        if L and R: return (1, 3)                      # bar middle
+        if D and R: return (0, 0) if DR else (7, 3)    # TL outer corner
+        if D and L: return (2, 0) if DL else (8, 3)    # TR
+        if U and R: return (0, 2) if UR else (9, 3)    # BL
+        return (2, 2) if UL else (10, 3)               # BR (U and L)
+    if n == 3:
+        if not U:                                      # top edge — lower corners
+            if DL and DR: return (1, 0)
+            if DR: return (4, 2)
+            if DL: return (5, 2)
+            return (11, 2)
+        if not D:                                      # bottom edge — upper corners
+            if UL and UR: return (1, 2)
+            if UR: return (6, 2)
+            if UL: return (7, 2)
+            return (4, 3)
+        if not L:                                      # left edge — right corners
+            if UR and DR: return (0, 1)
+            if DR: return (8, 1)
+            if UR: return (11, 1)
+            return (5, 3)
+        if UL and DL: return (2, 1)                    # right edge — left corners
+        if DL: return (9, 2)
+        if UL: return (10, 2)
+        return (6, 3)
+    # n == 4: interior — pick by which diagonal corners are missing
+    m = {name for name, present in
+         (("TL", UL), ("TR", UR), ("BL", DL), ("BR", DR)) if not present}
+    return {
+        frozenset():                  (1, 1),
+        frozenset({"TL"}):            (4, 0),
+        frozenset({"TR"}):            (5, 0),
+        frozenset({"BL"}):            (4, 1),
+        frozenset({"BR"}):            (5, 1),
+        frozenset({"TL", "TR"}):      (6, 0),
+        frozenset({"TL", "BL"}):      (7, 0),
+        frozenset({"TR", "BR"}):      (8, 0),
+        frozenset({"BL", "BR"}):      (9, 0),
+        frozenset({"TL", "BR"}):      (10, 0),
+        frozenset({"TR", "BL"}):      (11, 0),
+        frozenset({"TL", "TR", "BL"}): (6, 1),
+        frozenset({"TL", "TR", "BR"}): (7, 1),
+        frozenset({"TL", "BL", "BR"}): (8, 1),
+        frozenset({"TR", "BL", "BR"}): (9, 1),
+    }.get(frozenset(m), (10, 1))                       # all four missing
 
 
 def _expand_shapes(shapes: list) -> list:
@@ -137,10 +185,6 @@ def _expand_shapes(shapes: list) -> list:
             for c in range(s["col_start"], s["col_end"] + 1):
                 ax, ay = _BR_L if c == s["col_start"] else _BR_R if c == s["col_end"] else _BR_M
                 cells[(c, r)] = (1, ax, ay)
-                # hang scaffold posts beneath the deck for visible support; only
-                # where there's empty space (don't paint over terrain below)
-                for dr in range(1, _SCAFFOLD_DROP + 1):
-                    cells.setdefault((c, r + dr), (1, *_SCAF))
         else:
             raise ValueError(f"Unknown terrain shape type: {t!r}")
     return [(c, r, src, ax, ay) for (c, r), (src, ax, ay) in sorted(cells.items())]
@@ -346,6 +390,7 @@ z_index = -1
 
 [node name="Player" parent="." instance=ExtResource("player")]
 position = Vector2({spawn_x}, {spawn_y})
+z_index = 5
 
 [node name="Camera2D" parent="Player"]
 limit_bottom = {cam_limit}
