@@ -1,7 +1,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from gen_levels import max_jump_distance_tiles, is_gap_jumpable, MAX_GAP_TILES
+from gen_levels import max_jump_distance_tiles, is_gap_jumpable, MAX_GAP_TILES, MAX_THICK
 import random
 from gen_levels import generate_level
 from tscn_from_json import build_tscn   # the existing converter is the validation oracle
@@ -115,6 +115,35 @@ def test_no_duplicate_terrain_cells_after_expand():
         flat = _expand_shapes(spec["terrain_shapes"])
         coords = [(c, r) for (c, r, *_rest) in flat]
         assert len(coords) == len(set(coords)), i
+
+
+def test_no_tall_pillars():
+    # structures are small/medium: every solid_block is at most MAX_THICK tall
+    rng = random.Random(6)
+    for i in range(30):
+        for s in generate_level(rng, i)["terrain_shapes"]:
+            if "row_start" in s:
+                assert s["row_end"] - s["row_start"] + 1 <= MAX_THICK, (i, s)
+
+
+def test_bridges_appear():
+    # wood bridges show up across a batch (probabilistic, but near-certain over 40)
+    rng = random.Random(7)
+    seen = False
+    for i in range(40):
+        if any(s["type"] == "bridge" for s in generate_level(rng, i)["terrain_shapes"]):
+            seen = True
+            break
+    assert seen, "no bridges generated across 40 levels"
+
+
+def test_no_terrain_at_or_below_waterline():
+    rng = random.Random(8)
+    for i in range(30):
+        spec = generate_level(rng, i)
+        wl = spec["waterline_row"]
+        for (c, r) in _terrain_cells(spec):
+            assert r < wl, (i, c, r, wl)
 
 
 if __name__ == "__main__":

@@ -39,102 +39,112 @@ def is_gap_jumpable(gap_tiles: int) -> bool:
     return gap_tiles <= MAX_GAP_TILES
 
 
-def _heightfield(rng, W, lo, hi):
-    """Per-column ground surface row (smaller = higher). None = pit (no ground).
-    Plateaus of random height with occasional pits give real verticality."""
-    surf = []
-    while len(surf) < W:
-        if rng.random() < 0.15:
-            surf.extend([None] * rng.randint(1, MAX_GAP_TILES))          # pit
-        else:
-            surf.extend([rng.randint(lo, hi)] * rng.randint(2, 10))      # plateau
-    surf = surf[:W]
-    # spawn stands on the far-left ground, exit on the far-right — both ends need
-    # ground, not a pit
-    if surf[0] is None:
-        surf[0] = rng.randint(lo, hi)
-    if surf[-1] is None:
-        surf[-1] = rng.randint(lo, hi)
-    return surf
+MAX_THICK = 3   # platforms are small/medium: at most 3 tiles thick (no tall pillars)
 
 
-def _ground_blocks(surf, floor_bottom):
-    """Merge consecutive equal-height columns into one filled solid_block from the
-    surface down to floor_bottom (no internal seam between same-height runs)."""
-    blocks = []
-    c = 0
-    while c < len(surf):
-        v = surf[c]
-        if v is None:
-            c += 1
-            continue
-        start = c
-        while c < len(surf) and surf[c] == v:
-            c += 1
-        blocks.append({"type": "solid_block", "row_start": v, "row_end": floor_bottom,
-                       "col_start": start, "col_end": c - 1})
-    return blocks
+def _add_rect(terrain, placed, top, c0, c1, thick, W, waterline_row):
+    """Add one small/medium solid platform; record its top surface in `placed`."""
+    c0, c1 = max(0, c0), min(W - 1, c1)
+    if c1 < c0:
+        return None
+    top = max(1, min(top, waterline_row - 1))
+    bot = min(waterline_row - 1, top + min(thick, MAX_THICK) - 1)
+    terrain.append({"type": "solid_block", "row_start": top, "row_end": bot,
+                    "col_start": c0, "col_end": c1})
+    p = {"top": top, "c0": c0, "c1": c1}
+    placed.append(p)
+    return p
 
 
-def _islands(rng, W, lo):
-    """Floating solid chunks placed high, above the ground band."""
-    out = []
-    top = max(2, lo - 2)
-    for _ in range(rng.randint(1, 4)):
-        h = rng.randint(2, 4)
-        w = rng.randint(2, 6)
-        c0 = rng.randint(0, max(0, W - w))
-        r0 = rng.randint(2, top)
-        out.append({"type": "solid_block", "row_start": r0, "row_end": r0 + h - 1,
-                    "col_start": c0, "col_end": min(c0 + w - 1, W - 1)})
-    return out
+def _add_L(rng, terrain, placed, top, c0, w, W, waterline_row):
+    """Weird shape: a horizontal arm plus a short leg at one end (blob-merged)."""
+    p = _add_rect(terrain, placed, top, c0, c0 + w - 1, rng.randint(1, 2), W, waterline_row)
+    if p is None:
+        return None
+    leg = p["c1"] if rng.random() < 0.5 else p["c0"]
+    _add_rect(terrain, placed, top + 1, leg, leg + rng.randint(0, 1),
+              rng.randint(1, MAX_THICK), W, waterline_row)
+    return p
 
 
-def _ledges(rng, W, lo):
-    """Thin one-row pass-through platforms at varied heights."""
-    out = []
-    for _ in range(rng.randint(1, 4)):
-        w = rng.randint(2, 5)
-        c0 = rng.randint(0, max(0, W - w))
-        r = rng.randint(3, max(3, lo))
-        out.append({"type": "floating_platform", "row": r,
-                    "col_start": c0, "col_end": min(c0 + w - 1, W - 1)})
-    return out
+def _add_stairs(rng, terrain, placed, top, c0, w, W, waterline_row, lo):
+    """Weird shape: 2-3 stepped blocks (blob-merged into a staircase)."""
+    n = rng.randint(2, 3)
+    sw = max(1, w // n)
+    d = rng.choice([-1, 1])
+    first, t = None, top
+    for i in range(n):
+        t = max(2, min(lo, t))
+        pp = _add_rect(terrain, placed, t, c0 + i * sw, c0 + i * sw + sw - 1,
+                       rng.randint(1, 2), W, waterline_row)
+        first = first or pp
+        t += d
+    return first
 
 
 def generate_level(rng, index):
-    W = rng.randint(40, 100)
-    H = rng.randint(20, 30)
+    # A connected field of small/medium platforms spread across BOTH axes — each
+    # placed within jump reach of an existing one, so the player can hop between
+    # them. Less linear and not built from tall pillars.
+    W = rng.randint(50, 110)
+    H = rng.randint(16, 24)
     waterline_row = H - 1
-    floor_bottom = waterline_row - 1           # lowest solid ground row (above water)
-    lo = max(2, H // 3)                         # highest the ground may rise
-    hi = floor_bottom - 1                       # lowest (shallowest) ground surface
+    lo = waterline_row - 2          # lowest platform surface (just above water)
+    hi = 2                          # highest surface
+    GAP = MAX_GAP_TILES             # ~4 lateral jump reach
+    RISE = MAX_RISE_TILES           # ~4 vertical reach (double jump)
 
-    surf = _heightfield(rng, W, lo, hi)
-    islands = _islands(rng, W, lo)
-    ledges = _ledges(rng, W, lo)
-    terrain = _ground_blocks(surf, floor_bottom) + islands + ledges
+    def reach_top(base_top, dy):
+        return max(hi, min(lo, base_top + dy))
 
-    # standable spots: (col, surface_top_row). A thing standing there sits one row
-    # above the surface tile.
-    spots = [(c, v) for c, v in enumerate(surf) if v is not None]
-    for b in islands:
-        spots += [(c, b["row_start"]) for c in range(b["col_start"], b["col_end"] + 1)]
-    for p in ledges:
-        spots += [(c, p["row"]) for c in range(p["col_start"], p["col_end"] + 1)]
+    terrain, placed, bridges = [], [], []
+    cur = _add_rect(terrain, placed, lo, 0, rng.randint(3, 6), rng.randint(1, MAX_THICK),
+                    W, waterline_row)
 
-    ground_cols = [c for c, v in enumerate(surf) if v is not None]
-    spawn_col, exit_col = ground_cols[0], ground_cols[-1]
+    x = cur["c1"]
+    while x < W - 7:
+        base = rng.choice(placed[-3:])                 # build off a recent platform
+        gap = rng.randint(2, GAP)
+        top = reach_top(base["top"], rng.randint(-RISE, RISE))
+        c0 = base["c1"] + gap
+        w = rng.randint(2, 6)
+        roll = rng.random()
+        if roll < 0.18:
+            cur = _add_L(rng, terrain, placed, top, c0, w, W, waterline_row)
+        elif roll < 0.33:
+            cur = _add_stairs(rng, terrain, placed, top, c0, w, W, waterline_row, lo)
+        else:
+            cur = _add_rect(terrain, placed, top, c0, c0 + w - 1,
+                            rng.randint(1, MAX_THICK), W, waterline_row)
+        if cur is None:
+            x += 3
+            continue
+        # wood bridge spanning a same-height gap we just crossed
+        if abs(top - base["top"]) <= 1 and gap >= 2 and rng.random() < 0.5:
+            bridges.append({"type": "bridge", "row": base["top"],
+                            "col_start": base["c1"] + 1, "col_end": c0 - 1})
+        # vertical complexity: sometimes stack a small ledge above
+        if rng.random() < 0.45:
+            up = reach_top(top, -rng.randint(2, RISE))
+            _add_rect(terrain, placed, up, c0 + rng.randint(-2, 1),
+                      c0 + rng.randint(1, 4), 1, W, waterline_row)
+        x = max(x + 2, cur["c1"])
+
+    cur = _add_rect(terrain, placed, reach_top(lo, -rng.randint(0, 6)),
+                    W - rng.randint(3, 6), W - 1, rng.randint(1, MAX_THICK), W, waterline_row)
+    terrain += bridges
+
+    first, last = placed[0], cur
+    spawn_col, spawn_row = first["c0"], first["top"] - 1
+    exit_col, exit_row = last["c1"], last["top"] - 1
     save_col = spawn_col
-    spawn_row = surf[spawn_col] - 1
-    exit_row = surf[exit_col] - 1
     reserved = {spawn_col, save_col, exit_col}
 
-    # enemies stand on random surfaces, never on a door/spawn column
-    enemy_spots = [(c, top) for (c, top) in spots if c not in reserved]
+    spots = [(c, p["top"]) for p in placed for c in range(p["c0"], p["c1"] + 1)]
+    enemy_spots = [(c, t) for (c, t) in spots if c not in reserved]
     rng.shuffle(enemy_spots)
-    n = min(rng.randint(1, 5), len(enemy_spots))
-    enemies = [{"col": c, "row": top - 1} for (c, top) in enemy_spots[:n]]
+    n = min(rng.randint(2, 6), len(enemy_spots))
+    enemies = [{"col": c, "row": t - 1} for (c, t) in enemy_spots[:n]]
 
     return {
         "name": "level%03d" % index,

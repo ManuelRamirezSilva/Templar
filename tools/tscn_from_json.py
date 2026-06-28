@@ -51,8 +51,9 @@ _LE = (0, 1); _CS = (1, 1); _RE = (2, 1)
 _BL = (0, 2); _BE = (1, 2); _BR = (2, 2)
 _BAR_L = (0, 3); _BAR_M = (1, 3); _BAR_R = (2, 3)
 
-# ExtraTiles (source 1)
+# ExtraTiles (source 1) — floating platform + wood bridge
 _FP_L = (2, 0); _FP_M = (3, 0); _FP_R = (4, 0)
+_BR_L = (0, 4); _BR_M = (2, 4); _BR_R = (3, 4)   # wood bridge left / mid(no support) / right
 
 # ── Prop asset paths ──────────────────────────────────────────────────────────
 _PROP_PATHS = {
@@ -75,14 +76,45 @@ _PROP_PATHS = {
 _TALL_PROPS = {"tree": 80}
 
 
+def _blob_tile(c, r, solid):
+    """9-tile (47-blob subset) pick for a solid cell from its 4 neighbours, so
+    touching solid_blocks merge into one mass with correct grass-top/edges."""
+    top = (c, r - 1) not in solid
+    bot = (c, r + 1) not in solid
+    left = (c - 1, r) not in solid
+    right = (c + 1, r) not in solid
+    if   top and left:   return _TL
+    elif top and right:  return _TR
+    elif bot and left:   return _BL
+    elif bot and right:  return _BR
+    elif top:            return _TE
+    elif bot:            return _BE
+    elif left:           return _LE
+    elif right:          return _RE
+    return _CS
+
+
 def _expand_shapes(shapes: list) -> list:
     """Expand terrain_shapes into a flat, de-duplicated, column-major list of
-    (col, row, src, ax, ay). A tile cell can hold only one tile, so overlapping
-    shapes are resolved last-shape-wins."""
-    cells = {}
+    (col, row, src, ax, ay). solid_block cells are unioned and blob-autotiled by
+    4-neighbour occupancy, so touching blocks integrate into one mass. floor_bar /
+    floating_platform / bridge are thin special-tile runs. Overlaps resolve
+    last-shape-wins."""
+    # 1. union of all solid_block cells, then blob-autotile each by neighbours
+    solid = set()
+    for s in shapes:
+        if s["type"] == "solid_block":
+            for r in range(s["row_start"], s["row_end"] + 1):
+                for c in range(s["col_start"], s["col_end"] + 1):
+                    solid.add((c, r))
+    cells = {(c, r): (0, *_blob_tile(c, r, solid)) for (c, r) in solid}
+
+    # 2. thin special-tile runs (drawn over solids on overlap)
     for s in shapes:
         t = s["type"]
-        if t == "floor_bar":
+        if t == "solid_block":
+            continue
+        elif t == "floor_bar":
             r = s["row"]
             for c in range(s["col_start"], s["col_end"] + 1):
                 ax, ay = _BAR_L if c == s["col_start"] else _BAR_R if c == s["col_end"] else _BAR_M
@@ -92,22 +124,11 @@ def _expand_shapes(shapes: list) -> list:
             for c in range(s["col_start"], s["col_end"] + 1):
                 ax, ay = _FP_L if c == s["col_start"] else _FP_R if c == s["col_end"] else _FP_M
                 cells[(c, r)] = (1, ax, ay)
-        elif t == "solid_block":
-            r0, r1 = s["row_start"], s["row_end"]
-            c0, c1 = s["col_start"], s["col_end"]
-            for r in range(r0, r1 + 1):
-                for c in range(c0, c1 + 1):
-                    top, bot, left, right = r == r0, r == r1, c == c0, c == c1
-                    if   top and left:   ax, ay = _TL
-                    elif top and right:  ax, ay = _TR
-                    elif bot and left:   ax, ay = _BL
-                    elif bot and right:  ax, ay = _BR
-                    elif top:            ax, ay = _TE
-                    elif bot:            ax, ay = _BE
-                    elif left:           ax, ay = _LE
-                    elif right:          ax, ay = _RE
-                    else:                ax, ay = _CS
-                    cells[(c, r)] = (0, ax, ay)
+        elif t == "bridge":
+            r = s["row"]
+            for c in range(s["col_start"], s["col_end"] + 1):
+                ax, ay = _BR_L if c == s["col_start"] else _BR_R if c == s["col_end"] else _BR_M
+                cells[(c, r)] = (1, ax, ay)
         else:
             raise ValueError(f"Unknown terrain shape type: {t!r}")
     return [(c, r, src, ax, ay) for (c, r), (src, ax, ay) in sorted(cells.items())]
