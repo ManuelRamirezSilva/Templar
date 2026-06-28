@@ -133,3 +133,115 @@ def _selfcheck():
     assert d["enemies"]["recall"] == 0.0
     assert not d["exit_door"]["hit"]
     print("vlm_spike self-check OK")
+
+
+# ---------- staging (anonymized, blind) ----------
+
+def stage(src, out, seed):
+    pngs = sorted(glob.glob(os.path.join(src, "level*.png")))
+    if not pngs:
+        sys.exit("no level*.png in " + src)
+    os.makedirs(out, exist_ok=True)
+    order = list(range(len(pngs)))
+    random.Random(seed).shuffle(order)
+    mapping = {}
+    for staged_i, src_i in enumerate(order):
+        name = os.path.splitext(os.path.basename(pngs[src_i]))[0]   # levelNNN
+        img = "img_%02d.png" % staged_i
+        shutil.copyfile(pngs[src_i], os.path.join(out, img))
+        mapping[img] = name
+    # mapping lives OUTSIDE the staging dir so a subagent that lists `out`
+    # cannot recover the correspondence
+    map_path = out.rstrip("/") + "_mapping.json"
+    with open(map_path, "w") as f:
+        json.dump(mapping, f, indent=2)
+    print("staged %d images -> %s  (mapping: %s)" % (len(pngs), out, map_path))
+
+
+# ---------- scoring run + report ----------
+
+def load_pred(path):
+    txt = open(path).read().strip()
+    if txt.startswith("```"):            # tolerate fenced ```json ... ``` output
+        txt = txt.split("```")[1]
+        if txt.startswith("json"):
+            txt = txt[4:]
+    return json.loads(txt)
+
+
+def _mean(xs):
+    xs = [x for x in xs if x is not None]
+    return sum(xs) / len(xs) if xs else 0.0
+
+
+def score_all(truth_dir, pred_dir, mapping_path):
+    mapping = json.load(open(mapping_path))
+    rows = []
+    for img, name in sorted(mapping.items()):
+        pred_path = os.path.join(pred_dir, img.replace(".png", ".pred.json"))
+        truth_path = os.path.join(truth_dir, name + ".json")
+        if not os.path.exists(pred_path):
+            print("MISSING pred:", pred_path); continue
+        try:
+            pred = load_pred(pred_path)
+        except Exception as exc:
+            print("UNPARSEABLE pred %s: %r" % (pred_path, exc)); continue
+        rows.append((name, score_level(pred, json.load(open(truth_path)))))
+
+    print("\n%-9s %6s %6s %6s %7s %7s %6s" %
+          ("level", "t.IoU", "t.rTol", "spawn", "enem.R", "prop.R", "exitD"))
+    for name, s in rows:
+        print("%-9s %6.2f %6.2f %6s %7.2f %7.2f %6s" % (
+            name, s["terrain"]["iou"], s["terrain"]["recall_row_tol"],
+            s["spawn_dist"], s["enemies"]["recall"], s["props"]["recall"],
+            "hit" if s["exit_door"]["hit"] else "MISS"))
+
+    agg = {
+        "n": len(rows),
+        "terrain_iou": _mean([s["terrain"]["iou"] for _, s in rows]),
+        "terrain_recall_row_tol": _mean([s["terrain"]["recall_row_tol"] for _, s in rows]),
+        "spawn_dist": _mean([s["spawn_dist"] for _, s in rows]),
+        "enemy_recall": _mean([s["enemies"]["recall"] for _, s in rows]),
+        "enemy_precision": _mean([s["enemies"]["precision"] for _, s in rows]),
+        "prop_recall": _mean([s["props"]["recall"] for _, s in rows]),
+        "prop_type_acc": _mean([s["props"]["type_acc"] for _, s in rows]),
+        "exit_door_hit_rate": _mean([1.0 if s["exit_door"]["hit"] else 0.0 for _, s in rows]),
+        "waterline_acc": _mean([1.0 if s["dims_ok"]["waterline"] else 0.0 for _, s in rows]),
+        "dims_wh_acc": _mean([1.0 if (s["dims_ok"]["width"] and s["dims_ok"]["height"]) else 0.0
+                              for _, s in rows]),
+    }
+    print("\nAGGREGATE (n=%d):" % agg["n"])
+    for k, v in agg.items():
+        if k != "n":
+            print("  %-24s %.3f" % (k, v))
+    out = os.path.join(pred_dir, "scores.json")
+    with open(out, "w") as f:
+        json.dump({"aggregate": agg,
+                   "per_level": {n: s for n, s in rows}}, f, indent=2)
+    print("\nwrote", out)
+    return agg
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sp = sub.add_parser("stage")
+    sp.add_argument("--src", default="dataset")
+    sp.add_argument("--out", default="dataset/eval")
+    sp.add_argument("--seed", type=int, default=7)
+    sc = sub.add_parser("score")
+    sc.add_argument("--truth", default="dataset")
+    sc.add_argument("--pred", default="dataset/predictions")
+    sc.add_argument("--mapping", default="dataset/eval_mapping.json")
+    sub.add_parser("selfcheck")
+    args = ap.parse_args()
+    if args.cmd == "stage":
+        stage(args.src, args.out, args.seed)
+    elif args.cmd == "score":
+        score_all(args.truth, args.pred, args.mapping)
+    else:
+        _selfcheck()
+
+
+if __name__ == "__main__":
+    main()
