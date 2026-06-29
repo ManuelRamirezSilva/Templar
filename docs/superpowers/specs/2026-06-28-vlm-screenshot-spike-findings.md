@@ -175,3 +175,54 @@ exact alignment.)
   each mass, which the model reads well) instead of exact filled rectangles would
   likely recover most of the lost IoU. Worth prototyping before/with B.
 
+---
+
+# Addendum 2 — locked-in generator (dense, separated, + items) (2026-06-28)
+
+The generator was iterated to its current form: a base **ground level with water
+holes** plus a **dense field of separated small/medium platforms** (verticality +
+lateral complexity), **L/stairs** shapes, **wooden bridges**, and **coins/chests**
+on the highest platforms. **No props.** Coins/chests are now VLM prediction
+targets too (scored by position + coin/chest type). Same 12-level blind-Sonnet
+setup, grid dims supplied.
+
+## Aggregate (n=12)
+
+| metric | run 1 (flat) | run 2 (richer) | run 3 (dense + items) |
+|---|---|---|---|
+| terrain IoU (strict) | 0.65 | 0.42 | **0.33** |
+| terrain recall (±1 row) | 0.67 | 0.72 | **0.71** |
+| player-spawn error (tiles) | 3.33 | 1.42 | **1.33** |
+| width&height exact | 0.75 | 1.00 | **1.00** |
+| exit-door hit rate | 0.67 | 0.33 | **0.75** |
+| enemy recall | 0.64 | 0.35 | 0.40 |
+| **item recall** | — | — | **0.41** |
+| **item type-accuracy** | — | — | **0.96** |
+| waterline exact | 0.67 | 0.00 | 0.17 |
+
+## Read
+
+- **Strict terrain IoU keeps falling (0.33) as the levels get denser/harder**, but
+  **row-tolerant recall holds steady at ~0.71 across all three runs** — the model
+  reliably reads *where* terrain is; pinning the exact filled extent of dozens of
+  small separated platforms is the persistent frontier. This re-confirms the
+  surface/heightmap-target recommendation.
+- **Spawn (1.3 tiles), dims (100%), exit-door (0.75) are solid** — supplying the
+  grid keeps the coordinate frame correct even on busy scenes.
+- **Items: detection is the gap, not classification.** Recall ~0.41 (small sprites
+  are easy to miss — one level even RGB-confused the chest with bridge planks), but
+  **type-accuracy is 0.96**: when the model spots an item it almost always gets
+  coin-vs-chest right. Same story as enemies (recall ~0.40) — small-object recall
+  on cluttered scenes is the weak axis.
+- **High variance per level**: e.g. level004 hit IoU 0.94 and item recall 0.92,
+  while the busiest levels sit near 0.25 — difficulty tracks platform density.
+
+## Net
+
+The pipeline is structurally robust on hard, realistic levels (correct frame,
+good spawn/exit/dims, near-perfect item typing). The open problems for
+Sub-project B (sketches) are **exact 2D terrain extent** and **small-object
+recall** — both expected to get harder on hand-drawn input, and both with clear
+levers (heightmap terrain target; larger/clearer item rendering or a detection
+pass). Recommended: proceed to B with these two as the known risks to design for.
+
