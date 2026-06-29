@@ -51,8 +51,11 @@ _LE = (0, 1); _CS = (1, 1); _RE = (2, 1)
 _BL = (0, 2); _BE = (1, 2); _BR = (2, 2)
 _BAR_L = (0, 3); _BAR_M = (1, 3); _BAR_R = (2, 3)
 
-# ExtraTiles (source 1)
+# ExtraTiles (source 1) — floating platform + wood bridge (deck only).
+# Scaffolding/supports are decoration added downstream, kept out of the dataset
+# so the bare deck can't confuse the VLM.
 _FP_L = (2, 0); _FP_M = (3, 0); _FP_R = (4, 0)
+_BR_L = (0, 4); _BR_M = (2, 4); _BR_R = (3, 4)   # wood bridge left / mid(no support) / right
 
 # ── Prop asset paths ──────────────────────────────────────────────────────────
 _PROP_PATHS = {
@@ -74,56 +77,117 @@ _PROP_PATHS = {
 # Value is source-pixel height; position_y = (row+1)*48 - (height*3)//2
 _TALL_PROPS = {"tree": 80}
 
+# Collectible items (incentives) — rendered tile-centred above their platform.
+_ITEM_PATHS = {
+    "coin":  "res://assets/items/coin.png",
+    "chest": "res://assets/items/chest.png",
+}
+
+
+def _blob_tile(c, r, solid):
+    """Full 47-tile blob autotile pick from 8 neighbours (per
+    docs/environment/tileset_47_structure.md), so masses tile with correct edges,
+    outer corners AND inner (concave) corners — e.g. where a descending wall meets
+    an adjacent floor (L junction)."""
+    def s(dc, dr):
+        return (c + dc, r + dr) in solid
+    U, D, L, R = s(0, -1), s(0, 1), s(-1, 0), s(1, 0)
+    UL, UR, DL, DR = s(-1, -1), s(1, -1), s(-1, 1), s(1, 1)
+    n = U + D + L + R
+    if n == 0:
+        return (3, 3)                                  # isolated
+    if n == 1:
+        if D: return (3, 0)                            # pillar top
+        if U: return (3, 2)                            # pillar bottom
+        if R: return (0, 3)                            # bar left end
+        return (2, 3)                                  # bar right end
+    if n == 2:
+        if U and D: return (3, 1)                      # pillar middle
+        if L and R: return (1, 3)                      # bar middle
+        if D and R: return (0, 0) if DR else (7, 3)    # TL outer corner
+        if D and L: return (2, 0) if DL else (8, 3)    # TR
+        if U and R: return (0, 2) if UR else (9, 3)    # BL
+        return (2, 2) if UL else (10, 3)               # BR (U and L)
+    if n == 3:
+        if not U:                                      # top edge — lower corners
+            if DL and DR: return (1, 0)
+            if DR: return (4, 2)
+            if DL: return (5, 2)
+            return (11, 2)
+        if not D:                                      # bottom edge — upper corners
+            if UL and UR: return (1, 2)
+            if UR: return (6, 2)
+            if UL: return (7, 2)
+            return (4, 3)
+        if not L:                                      # left edge — right corners
+            if UR and DR: return (0, 1)
+            if DR: return (8, 1)
+            if UR: return (11, 1)
+            return (5, 3)
+        if UL and DL: return (2, 1)                    # right edge — left corners
+        if DL: return (9, 2)
+        if UL: return (10, 2)
+        return (6, 3)
+    # n == 4: interior — pick by which diagonal corners are missing
+    m = {name for name, present in
+         (("TL", UL), ("TR", UR), ("BL", DL), ("BR", DR)) if not present}
+    return {
+        frozenset():                  (1, 1),
+        frozenset({"TL"}):            (4, 0),
+        frozenset({"TR"}):            (5, 0),
+        frozenset({"BL"}):            (4, 1),
+        frozenset({"BR"}):            (5, 1),
+        frozenset({"TL", "TR"}):      (6, 0),
+        frozenset({"TL", "BL"}):      (7, 0),
+        frozenset({"TR", "BR"}):      (8, 0),
+        frozenset({"BL", "BR"}):      (9, 0),
+        frozenset({"TL", "BR"}):      (10, 0),
+        frozenset({"TR", "BL"}):      (11, 0),
+        frozenset({"TL", "TR", "BL"}): (6, 1),
+        frozenset({"TL", "TR", "BR"}): (7, 1),
+        frozenset({"TL", "BL", "BR"}): (8, 1),
+        frozenset({"TR", "BL", "BR"}): (9, 1),
+    }.get(frozenset(m), (10, 1))                       # all four missing
+
 
 def _expand_shapes(shapes: list) -> list:
-    """Expand terrain_shapes into a flat list of (col, row, src, ax, ay)."""
-    cells = []
+    """Expand terrain_shapes into a flat, de-duplicated, column-major list of
+    (col, row, src, ax, ay). solid_block cells are unioned and blob-autotiled by
+    4-neighbour occupancy, so touching blocks integrate into one mass. floor_bar /
+    floating_platform / bridge are thin special-tile runs. Overlaps resolve
+    last-shape-wins."""
+    # 1. union of all solid_block cells, then blob-autotile each by neighbours
+    solid = set()
+    for s in shapes:
+        if s["type"] == "solid_block":
+            for r in range(s["row_start"], s["row_end"] + 1):
+                for c in range(s["col_start"], s["col_end"] + 1):
+                    solid.add((c, r))
+    cells = {(c, r): (0, *_blob_tile(c, r, solid)) for (c, r) in solid}
+
+    # 2. thin special-tile runs (drawn over solids on overlap)
     for s in shapes:
         t = s["type"]
-        if t == "floor_bar":
+        if t == "solid_block":
+            continue
+        elif t == "floor_bar":
             r = s["row"]
             for c in range(s["col_start"], s["col_end"] + 1):
-                if c == s["col_start"]:
-                    ax, ay = _BAR_L
-                elif c == s["col_end"]:
-                    ax, ay = _BAR_R
-                else:
-                    ax, ay = _BAR_M
-                cells.append((c, r, 0, ax, ay))
-
+                ax, ay = _BAR_L if c == s["col_start"] else _BAR_R if c == s["col_end"] else _BAR_M
+                cells[(c, r)] = (0, ax, ay)
         elif t == "floating_platform":
             r = s["row"]
             for c in range(s["col_start"], s["col_end"] + 1):
-                if c == s["col_start"]:
-                    ax, ay = _FP_L
-                elif c == s["col_end"]:
-                    ax, ay = _FP_R
-                else:
-                    ax, ay = _FP_M
-                cells.append((c, r, 1, ax, ay))
-
-        elif t == "solid_block":
-            r0, r1 = s["row_start"], s["row_end"]
-            c0, c1 = s["col_start"], s["col_end"]
-            for r in range(r0, r1 + 1):
-                for c in range(c0, c1 + 1):
-                    top   = r == r0
-                    bot   = r == r1
-                    left  = c == c0
-                    right = c == c1
-                    if   top  and left:  ax, ay = _TL
-                    elif top  and right: ax, ay = _TR
-                    elif bot  and left:  ax, ay = _BL
-                    elif bot  and right: ax, ay = _BR
-                    elif top:            ax, ay = _TE
-                    elif bot:            ax, ay = _BE
-                    elif left:           ax, ay = _LE
-                    elif right:          ax, ay = _RE
-                    else:                ax, ay = _CS
-                    cells.append((c, r, 0, ax, ay))
+                ax, ay = _FP_L if c == s["col_start"] else _FP_R if c == s["col_end"] else _FP_M
+                cells[(c, r)] = (1, ax, ay)
+        elif t == "bridge":
+            r = s["row"]
+            for c in range(s["col_start"], s["col_end"] + 1):
+                ax, ay = _BR_L if c == s["col_start"] else _BR_R if c == s["col_end"] else _BR_M
+                cells[(c, r)] = (1, ax, ay)
         else:
             raise ValueError(f"Unknown terrain shape type: {t!r}")
-    return cells
+    return [(c, r, src, ax, ay) for (c, r), (src, ax, ay) in sorted(cells.items())]
 
 
 def _atlas0_block() -> str:
@@ -197,7 +261,14 @@ def build_tscn(spec: dict) -> str:
     prop_resources = [
         ('Texture2D', _PROP_PATHS[pt], f"t_{pt}") for pt in prop_types_needed
     ]
-    all_resources = base_resources + prop_resources
+    item_types_needed = list(dict.fromkeys(it["type"] for it in spec.get("items", [])))
+    missing_items = [it for it in item_types_needed if it not in _ITEM_PATHS]
+    if missing_items:
+        raise ValueError(f"Unknown item type(s): {missing_items}")
+    item_resources = [
+        ('Texture2D', _ITEM_PATHS[it], f"i_{it}") for it in item_types_needed
+    ]
+    all_resources = base_resources + prop_resources + item_resources
     n_ext = len(all_resources)
     n_sub = 3  # atlas0, atlas1, tileset
     load_steps = n_ext + n_sub
@@ -227,6 +298,19 @@ texture_filter = 1
 scale = Vector2(3, 3)
 position = Vector2({px}, {py})
 texture = ExtResource("t_{p['type']}")""")
+
+    # Item nodes (coins/chests) — tile-centred above their platform
+    item_nodes = []
+    for i, it in enumerate(spec.get("items", [])):
+        ix = float(it["col"] * 48 + 24)
+        iy = float(it["row"] * 48 + 24)
+        nname = f"{it['type'].capitalize()}{i}"
+        item_nodes.append(f"""
+[node name="{nname}" type="Sprite2D" parent="Items"]
+texture_filter = 1
+scale = Vector2(2, 2)
+position = Vector2({ix}, {iy})
+texture = ExtResource("i_{it['type']}")""")
 
     # Enemy nodes
     enemy_nodes = []
@@ -301,8 +385,12 @@ tile_set = SubResource("tileset")
 z_index = -1
 {"".join(prop_nodes)}
 
+[node name="Items" type="Node2D" parent="."]
+{"".join(item_nodes)}
+
 [node name="Player" parent="." instance=ExtResource("player")]
 position = Vector2({spawn_x}, {spawn_y})
+z_index = 5
 
 [node name="Camera2D" parent="Player"]
 limit_bottom = {cam_limit}
