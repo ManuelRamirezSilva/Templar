@@ -1,3 +1,8 @@
+<p align="center">
+  <img src="templar_logo.png" width="200" alt="Templar">
+</p>
+
+
 # Templar
 
 A small 2D platformer demo built with **Godot 4.7**. You play a Knight on a
@@ -27,6 +32,28 @@ invincibility and knockback). Lose all 3 hearts and the level restarts.
 - **Real TileMapLayer level** — built from a 16×16 `TileSet` sliced from the
   GrassLand 47-tile sheet, with per-tile collision. Editor-paintable.
 
+## Level dataset & VLM pipeline (Advanced Computer Vision)
+
+Beyond the demo, this repo generates a dataset of `(level screenshot,
+ground-truth JSON)` pairs and tests whether a vision model can reconstruct the
+JSON from the image — the basis for a `sketch → VLM → level` authoring pipeline.
+
+```bash
+python3 tools/gen_levels.py --n 12 --seed 42 --out dataset/levels   # procedural levels
+python3 tools/build_dataset.py                                      # JSON -> .tscn (validation gate)
+flatpak run org.godotengine.Godot --path "$(pwd)" res://tools/capture.tscn   # render clean PNGs
+python3 tools/vlm_spike.py stage      # stage anonymized images for blind prediction
+python3 tools/vlm_spike.py score      # score predicted JSON vs ground truth
+```
+
+Generated levels have a ground level with jumpable water holes plus a field of
+separated small/medium platforms (verticality + lateral complexity), L/stairs
+shapes, wooden bridges, and coins/chests — no decorative props (added
+downstream). `dataset/` is git-ignored and fully reproducible from the seed.
+See [`tools/README.md`](tools/README.md) for the pipeline and
+[`docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md`](docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md)
+for results.
+
 ## Project layout
 
 ```
@@ -44,6 +71,9 @@ scripts/
 assets/
   characters/           Tiny RPG Character Asset Pack
   environment/          Multi Platformer Tileset
+  items/                Coins / chests spritesheet + extracted sprites
+tools/                  Dataset generation + VLM scoring pipeline (see tools/README.md)
+docs/                   Level format, tileset, design specs, and spike findings
 ```
 
 ## Running
