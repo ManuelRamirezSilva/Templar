@@ -15,13 +15,19 @@ height_tiles    int        level height in tiles
 waterline_row   int        row where water starts (lethal bottom)
 player_spawn    {col, row}
 
-terrain_shapes  list of shapes — each shape expands into a set of tiles:
-  floor_bar         {row, col_start, col_end}
-      Single-row horizontal bar (source 0, atlas row 3: Bar Left/Mid/Right).
-  floating_platform {row, col_start, col_end}
-      One-tile-tall pass-through platform (ExtraTiles source 1, atlas row 0).
-  solid_block       {row_start, row_end, col_start, col_end}
-      Filled rectangle with autotile corners/edges/center (source 0, rows 0-2).
+terrain_shapes  list of SURFACE shapes — each carries only a walkable top edge,
+      and the converter reconstructs the filled volume below (a surface/heightmap
+      target so the VLM predicts where terrain is, not its exact filled extent):
+  ground            {row, col_start, col_end}
+      Base ground run; filled from `row` down to the waterline (floor_bottom).
+  platform          {row, col_start, col_end}
+      Floating ledge; filled from `row` down PLATFORM_THICKNESS rows.
+  Both are blob-autotiled (source 0) so touching masses integrate with correct
+  edges/corners.
+
+  Legacy filled/thin shapes are still accepted for hand-authored levels:
+  solid_block {row_start,row_end,col_start,col_end} (filled rectangle),
+  floor_bar / floating_platform / bridge {row, col_start, col_end} (one-row runs).
 
 bg_walls        DEPRECATED / IGNORED.
       Previously filled a rectangle with the flat BG_Wall_Center tile, which —
@@ -150,16 +156,37 @@ def _blob_tile(c, r, solid):
     }.get(frozenset(m), (10, 1))                       # all four missing
 
 
-def _expand_shapes(shapes: list) -> list:
-    """Expand terrain_shapes into a flat, de-duplicated, column-major list of
-    (col, row, src, ax, ay). solid_block cells are unioned and blob-autotiled by
-    4-neighbour occupancy, so touching blocks integrate into one mass. floor_bar /
-    floating_platform / bridge are thin special-tile runs. Overlaps resolve
-    last-shape-wins."""
-    # 1. union of all solid_block cells, then blob-autotile each by neighbours
+# Rows a `platform` surface fills downward (kept in sync with
+# gen_levels.PLATFORM_THICKNESS).
+PLATFORM_THICKNESS = 2
+
+
+def _expand_shapes(shapes: list, floor_bottom: int) -> list:
+    """Expand SURFACE terrain shapes into a flat, de-duplicated, column-major list
+    of (col, row, src, ax, ay). Each shape carries only its walkable top edge; the
+    converter reconstructs the filled volume below:
+        ground   {row, col_start, col_end}  -> filled row..floor_bottom (to water)
+        platform {row, col_start, col_end}  -> filled row..row+PLATFORM_THICKNESS-1
+    Legacy shapes are still accepted for hand-authored levels:
+        solid_block {row_start,row_end,col_start,col_end} (filled rectangle),
+        floor_bar / floating_platform / bridge {row, ...} (thin one-row runs).
+    Solid cells are unioned and blob-autotiled by 4/8-neighbour occupancy so
+    touching masses integrate into one mass; thin runs draw their own tiles over
+    solids. Overlaps resolve last-shape-wins."""
+    # 1. union of every solid (filled) cell, then blob-autotile each by neighbours
     solid = set()
     for s in shapes:
-        if s["type"] == "solid_block":
+        t = s["type"]
+        if t == "ground":
+            for c in range(s["col_start"], s["col_end"] + 1):
+                for r in range(s["row"], floor_bottom + 1):
+                    solid.add((c, r))
+        elif t == "platform":
+            r1 = min(s["row"] + PLATFORM_THICKNESS - 1, floor_bottom)
+            for c in range(s["col_start"], s["col_end"] + 1):
+                for r in range(s["row"], r1 + 1):
+                    solid.add((c, r))
+        elif t == "solid_block":
             for r in range(s["row_start"], s["row_end"] + 1):
                 for c in range(s["col_start"], s["col_end"] + 1):
                     solid.add((c, r))
@@ -168,7 +195,7 @@ def _expand_shapes(shapes: list) -> list:
     # 2. thin special-tile runs (drawn over solids on overlap)
     for s in shapes:
         t = s["type"]
-        if t == "solid_block":
+        if t in ("ground", "platform", "solid_block"):
             continue
         elif t == "floor_bar":
             r = s["row"]
@@ -237,7 +264,7 @@ def build_tscn(spec: dict) -> str:
     water_y    = water_row * 48
     floor_y    = water_y - 48  # row above waterline is typically floor, but use water_y
 
-    terrain_cells = _expand_shapes(spec.get("terrain_shapes", []))
+    terrain_cells = _expand_shapes(spec.get("terrain_shapes", []), water_row - 1)
     terrain_b64   = encode_tilemap(terrain_cells)
 
     # Collect unique prop types to emit ext_resources for each

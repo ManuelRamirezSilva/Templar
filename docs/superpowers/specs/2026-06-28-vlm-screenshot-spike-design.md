@@ -1,5 +1,11 @@
 # Sub-project C — VLM screenshot→JSON spike (design)
 
+> **⚠️ Superseded schema (2026-06-30):** terrain is now a **surface / heightmap
+> target** — `terrain_shapes` entries carry only a walkable top edge (`ground` /
+> `platform`), never filled rectangles, and props are no longer a prediction
+> target. Kept as a historical record; current schema in
+> `docs/environment/level_tscn_format.md` §7 and prompt in `tools/vlm_spike.py`.
+
 **Date:** 2026-06-28
 **Status:** approved, pending implementation plan
 **Depends on:** Sub-project A (dataset capture) — reuses `gen_levels.py`,

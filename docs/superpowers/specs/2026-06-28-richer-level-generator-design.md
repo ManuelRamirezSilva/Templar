@@ -1,5 +1,13 @@
 # Sub-project A′ — richer level generator (design)
 
+> **⚠️ Superseded schema (2026-06-30):** this spec's terrain model uses filled
+> `solid_block {row_start,row_end,...}` rectangles. That was later replaced by a
+> **surface / heightmap target** — `terrain_shapes` entries carry only a walkable
+> top edge (`ground` / `platform`) and the converter reconstructs the filled
+> volume — because the spike showed VLMs read the surface far better than the
+> exact filled extent. Levels are also now 16:9. Kept as a historical record;
+> current schema in `docs/environment/level_tscn_format.md` §7.
+
 **Date:** 2026-06-28
 **Status:** approved, pending implementation plan
 **Updates:** Sub-project A (`2026-06-28-dataset-capture-design.md`) — replaces the

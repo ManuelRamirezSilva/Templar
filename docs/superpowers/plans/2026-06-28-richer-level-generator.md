@@ -1,5 +1,14 @@
 # Richer Level Generator — Implementation Plan
 
+> **⚠️ Superseded schema (2026-06-30):** this plan builds terrain from filled
+> `solid_block` rectangles and its Task 6 prediction prompt asks for them. Terrain
+> is now a **surface / heightmap target** — `terrain_shapes` entries carry only a
+> walkable top edge (`ground` / `platform`), the converter reconstructs the filled
+> volume, props are not predicted, and levels are 16:9. Kept as a historical
+> record; the current schema is in `docs/environment/level_tscn_format.md` §7 and
+> the live, canonical prediction prompt is `tools/vlm_spike.py` `PREDICT_PROMPT`
+> (use `python3 tools/vlm_spike.py prompt --img … --w … --h …`).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make `gen_levels.py` produce richer single levels — varied-height ground, 2D solid chunks, floating islands — with no decorative props, then re-run the VLM spike on the harder dataset.

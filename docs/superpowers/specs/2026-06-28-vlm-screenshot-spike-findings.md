@@ -1,5 +1,15 @@
 # Sub-project C — VLM screenshot→JSON spike (findings)
 
+> **⚠️ Schema changed after these runs (2026-06-30):** every metric here was
+> measured against the old terrain representation (filled `solid_block`
+> rectangles, props as a target). Acting on this doc's own recommendation, terrain
+> became a **surface / heightmap target** — `terrain_shapes` carry only a walkable
+> top edge (`ground` / `platform`) and the eval now scores the surface profile,
+> not reconstructed volume (`tools/vlm_spike.py` `terrain_cells`). The strict-IoU
+> numbers below are therefore not comparable to the current surface-scored eval;
+> the structural conclusions still hold. Current schema:
+> `docs/environment/level_tscn_format.md` §7.
+
 **Date:** 2026-06-28
 **Spec:** `2026-06-28-vlm-screenshot-spike-design.md`
 **Plan:** `../plans/2026-06-28-vlm-screenshot-spike.md`

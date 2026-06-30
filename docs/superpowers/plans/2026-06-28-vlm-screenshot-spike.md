@@ -1,5 +1,13 @@
 # VLM screenshot→JSON spike — Implementation Plan
 
+> **⚠️ Superseded schema (2026-06-30):** terrain is now a **surface / heightmap
+> target** — `terrain_shapes` entries carry only a walkable top edge (`ground` /
+> `platform`), never filled rectangles (`solid_block` / `row_start,row_end`), and
+> props are no longer a prediction target. This dated plan is kept as a historical
+> record; for the current schema and the live prediction prompt see
+> `docs/environment/level_tscn_format.md` §7 and `tools/vlm_spike.py`
+> (`PREDICT_PROMPT`).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Measure whether Claude vision can reconstruct a level's ground-truth JSON from a clean game screenshot, as a go/no-go signal before building stylization (Sub-project B).

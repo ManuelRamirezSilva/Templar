@@ -3,26 +3,67 @@
 level JSON against ground truth.
 
     python3 tools/vlm_spike.py stage [--src dataset --out dataset/eval --seed 7]
+    python3 tools/vlm_spike.py prompt --img img_00.png --w 34 --h 19 \
+        --out dataset/predictions/img_00.pred.json
     python3 tools/vlm_spike.py score [--truth dataset --pred dataset/predictions]
     python3 tools/vlm_spike.py selfcheck
 """
 import os, sys, json, glob, argparse, random, shutil
 
 
+# Canonical blind-prediction prompt — kept next to the scorer so the eval and the
+# JSON schema can't drift apart. `stage` produces the images; dispatch one
+# predictor (subagent / model) per image with this prompt, then `score`.
+PREDICT_PROMPT = '''You are a vision system converting an image of a 2D side-scrolling platformer
+level into structured JSON. Read ONLY {image} — do not open any other file.
+
+This level is a {W} x {H} tile grid (each tile 48x48 px). Coordinates are
+(col,row): col 0 = leftmost, row 0 = topmost. An object's position is the tile
+its base occupies.
+
+Terrain is described by SURFACES — only the walkable TOP EDGE of each piece,
+never its filled body. Do NOT output row_end or filled rectangles.
+- ground: the base ground the player stands on (it meets the water at the bottom).
+  Each run: {{"type":"ground","row":R,"col_start":A,"col_end":B}} where R is the
+  surface (top) row.
+- platform: a floating ledge above the ground.
+  {{"type":"platform","row":R,"col_start":A,"col_end":B}}.
+
+Also identify:
+- player_spawn: the player start, marked with an "S". {{"col":C,"row":R}}.
+- enemies: small creature sprites. Each {{"col":C,"row":R}}.
+- items: coins and chests. Each {{"type":"coin"|"chest","col":C,"row":R}}.
+- save_door (near the left/start) and exit_door (near the right/end):
+  {{"col":C,"row":R,"target_scene":""}}. Omit a door key if not visible.
+- waterline_row: the row where the water surface begins (bottom strip).
+
+There are NO decorative props — do not output a props list.
+
+Using the Write tool, write a SINGLE JSON object (no prose, no fences) to
+{out} with keys: name ("{name}"), biome ("GrassLand"), width_tiles ({W}),
+height_tiles ({H}), waterline_row, player_spawn, terrain_shapes, items, enemies,
+save_door, exit_door. Then reply: DONE'''
+
+
 # ---------- terrain rasterization ----------
 
 def terrain_cells(shapes):
-    """Solid cells (col,row) covered by terrain_shapes. solid_block fills a
-    rectangle; floor_bar / floating_platform are one-row horizontal runs."""
+    """Surface (top-edge) cells (col,row) for each terrain shape.
+
+    Terrain is a SURFACE / heightmap target: every shape (`ground`, `platform`,
+    or legacy floor_bar/floating_platform) gives only its walkable top edge via a
+    `row`, so terrain is scored on the surface profile the VLM actually predicts —
+    not a reconstructed filled volume. Legacy `solid_block` is scored by its top
+    row (`row_start`) for backward compatibility."""
     cells = set()
     for s in shapes:
-        if "row_start" in s and "row_end" in s and "col_start" in s and "col_end" in s:
-            for r in range(s["row_start"], s["row_end"] + 1):
-                for c in range(s["col_start"], s["col_end"] + 1):
-                    cells.add((c, r))
-        elif "row" in s and "col_start" in s and "col_end" in s:
-            for c in range(s["col_start"], s["col_end"] + 1):
-                cells.add((c, s["row"]))
+        if "col_start" not in s or "col_end" not in s:
+            continue
+        r = s.get("row", s.get("row_start"))
+        if r is None:
+            continue
+        for c in range(s["col_start"], s["col_end"] + 1):
+            cells.add((c, r))
     return cells
 
 
@@ -102,7 +143,6 @@ def score_level(pred, truth, tol=2):
         "spawn_dist": _dist(_pt(pred["player_spawn"]), _pt(truth["player_spawn"]))
             if pred.get("player_spawn") else None,
         "enemies": point_scores(pred.get("enemies", []), truth["enemies"], tol),
-        "props": prop_scores(pred.get("props", []), truth.get("props", []), tol),
         "items": prop_scores(pred.get("items", []), truth.get("items", []), tol),
         "exit_door": door_scores(pred.get("exit_door"), truth.get("exit_door"), tol),
         "save_door": door_scores(pred.get("save_door"), truth.get("save_door"), tol),
@@ -118,8 +158,10 @@ def _selfcheck():
     truth = {
         "width_tiles": 10, "height_tiles": 8, "waterline_row": 7,
         "player_spawn": {"col": 1, "row": 5},
-        "terrain_shapes": [{"type": "floor_bar", "row": 6, "col_start": 0, "col_end": 4}],
-        "props": [{"type": "tree", "col": 3, "row": 5}],
+        "terrain_shapes": [
+            {"type": "ground", "row": 6, "col_start": 0, "col_end": 4},
+            {"type": "platform", "row": 3, "col_start": 6, "col_end": 8},
+        ],
         "items": [{"type": "coin", "col": 2, "row": 4}, {"type": "chest", "col": 4, "row": 4}],
         "enemies": [{"col": 2, "row": 5}],
         "save_door": {"col": 1, "row": 5}, "exit_door": {"col": 4, "row": 5},
@@ -128,11 +170,10 @@ def _selfcheck():
     assert s["terrain"]["iou"] == 1.0, s
     assert s["spawn_dist"] == 0
     assert s["enemies"]["recall"] == 1.0
-    assert s["props"]["type_acc"] == 1.0
     assert s["items"]["recall"] == 1.0 and s["items"]["type_acc"] == 1.0
     assert s["exit_door"]["hit"]
     bad = json.loads(json.dumps(truth))
-    bad["terrain_shapes"] = [{"type": "floor_bar", "row": 2, "col_start": 7, "col_end": 9}]
+    bad["terrain_shapes"] = [{"type": "ground", "row": 2, "col_start": 7, "col_end": 9}]
     bad["enemies"] = [{"col": 9, "row": 1}]
     bad["exit_door"] = {"col": 9, "row": 1}
     d = score_level(bad, truth)
@@ -237,6 +278,11 @@ def main():
     sp.add_argument("--src", default="dataset")
     sp.add_argument("--out", default="dataset/eval")
     sp.add_argument("--seed", type=int, default=7)
+    pr = sub.add_parser("prompt", help="print the blind-prediction prompt for one image")
+    pr.add_argument("--img", required=True, help="staged image filename, e.g. img_00.png")
+    pr.add_argument("--w", type=int, required=True, help="grid width in tiles")
+    pr.add_argument("--h", type=int, required=True, help="grid height in tiles")
+    pr.add_argument("--out", help="prediction output path (default dataset/predictions/<img>.pred.json)")
     sc = sub.add_parser("score")
     sc.add_argument("--truth", default="dataset")
     sc.add_argument("--pred", default="dataset/predictions")
@@ -245,6 +291,10 @@ def main():
     args = ap.parse_args()
     if args.cmd == "stage":
         stage(args.src, args.out, args.seed)
+    elif args.cmd == "prompt":
+        name = os.path.splitext(os.path.basename(args.img))[0]
+        out = args.out or os.path.join("dataset/predictions", name + ".pred.json")
+        print(PREDICT_PROMPT.format(image=args.img, W=args.w, H=args.h, name=name, out=out))
     elif args.cmd == "score":
         score_all(args.truth, args.pred, args.mapping)
     else:

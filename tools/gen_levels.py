@@ -2,11 +2,13 @@
 """Procedurally generate Templar level JSON specs for the VLM dataset.
 
 Each level is a base ground level (with jumpable water holes) plus a field of
-small/medium floating platforms above it, spread across both axes. Terrain is
-`solid_block` masses (blob-autotiled) + one-row `floating_platform` ledges +
-wooden `bridge` spans; complex shapes (L / stairs) are kept >=2 tiles thick and
-islands are >=1 tile apart. No decorative props (added downstream); coins/chests
-(`items`) sit on the highest platforms to reward climbing. Jump physics
+small floating platforms above it. Terrain is emitted as a SURFACE / heightmap
+target: every shape carries only its walkable top edge — `ground` runs (which the
+converter fills down to the waterline) and `platform` ledges (filled a fixed
+slab). The VLM only has to predict *where* the surfaces are, not paint the filled
+volume; the converter reconstructs the body deterministically. No decorative
+props (added downstream); coins/chests (`items`) sit on the highest platforms to
+reward climbing. Levels are 16:9 to match the user's drawing canvas. Jump physics
 (scripts/player.gd) set soft reach bounds — playability is not guaranteed (the
 real pipeline starts from user drawings), only plausible, jumpable spacing.
 """
@@ -45,166 +47,122 @@ def is_gap_jumpable(gap_tiles: int) -> bool:
     return gap_tiles <= MAX_GAP_TILES
 
 
-MAX_THICK = 3   # platforms are small/medium: at most 3 tiles thick (no tall pillars)
-
-
-def _add_rect(terrain, placed, top, c0, c1, thick, W, waterline_row):
-    """Add one small/medium solid platform (min width 2 — no single-tile blocks)."""
-    c0, c1 = max(0, c0), min(W - 1, c1)
-    if c1 - c0 < 1:                      # bump single-tile blocks up to width 2
-        c1 = min(W - 1, c0 + 1)
-        c0 = max(0, c1 - 1)
-    if c1 < c0:
-        return None
-    top = max(1, min(top, waterline_row - 1))
-    bot = min(waterline_row - 1, top + min(thick, MAX_THICK) - 1)
-    terrain.append({"type": "solid_block", "row_start": top, "row_end": bot,
-                    "col_start": c0, "col_end": c1})
-    p = {"top": top, "c0": c0, "c1": c1}
-    placed.append(p)
-    return p
-
-
-def _rect_cells(top, c0, c1, thick, W, waterline_row):
-    """Cells + solid_block dict for one rectangle (min width 2), or (None, None)."""
-    c0, c1 = max(0, c0), min(W - 1, c1)
-    if c1 - c0 < 1:
-        return None, None
-    top = max(1, min(top, waterline_row - 1))
-    bot = min(waterline_row - 1, top + min(thick, MAX_THICK) - 1)
-    cells = {(c, r) for c in range(c0, c1 + 1) for r in range(top, bot + 1)}
-    return cells, [{"type": "solid_block", "row_start": top, "row_end": bot,
-                    "col_start": c0, "col_end": c1}]
-
-
-def _L_cells(rng, top, c0, w, W, waterline_row):
-    """Weird shape: a 2-thick horizontal arm + a 2-wide leg dropping at one end."""
-    ac, ad = _rect_cells(top, c0, c0 + w - 1, 2, W, waterline_row)
-    if ac is None:
-        return None, None
-    legc = c0 if rng.random() < 0.5 else c0 + w - 2
-    lc, ld = _rect_cells(top + 2, legc, legc + 1, rng.randint(2, 3), W, waterline_row)
-    return (ac | lc, ad + ld) if lc else (ac, ad)
-
-
-def _stairs_cells(rng, top, c0, w, W, waterline_row, lo):
-    """Weird shape: 2-3 stepped 2-thick blocks forming a staircase."""
-    n = rng.randint(2, 3)
-    sw = max(2, w // n)
-    d = rng.choice([-1, 1])
-    cells, dicts, t = set(), [], top
-    for i in range(n):
-        t = max(2, min(lo, t))
-        cc, dd = _rect_cells(t, c0 + i * sw, c0 + i * sw + sw - 1, 2, W, waterline_row)
-        if cc:
-            cells |= cc
-            dicts += dd
-        t += d
-    return (cells, dicts) if cells else (None, None)
+# The converter fills a `platform` surface downward by this many rows (kept in
+# sync with PLATFORM_THICKNESS in tscn_from_json.py). Generated terrain is a
+# SURFACE / heightmap target: every shape carries only its walkable top edge, so
+# the VLM predicts where surfaces are and the converter reconstructs the filled
+# volume below.
+PLATFORM_THICKNESS = 2
 
 
 def generate_level(rng, index):
-    # Base ground (with jumpable water holes) + a field of small/medium floating
-    # platforms above it. Islands are kept >=1 tile apart so they read cleanly and
-    # stay playable; complex shapes (L / stairs) are >=2 tiles thick so they
-    # autotile with proper edges AND inner corners.
-    W = rng.randint(50, 110)
-    H = rng.randint(18, 26)
+    # 16:9 levels matching the user's drawing canvas: pick a height, derive the
+    # width from the 16:9 ratio (within a tile of rounding).
+    H = rng.randint(18, 27)
+    W = round(H * 16 / 9)
     waterline_row = H - 1
-    ground_top = waterline_row - 3
-    hi = 2
+    floor_bottom = waterline_row - 1          # lowest solid ground row (above water)
+    ground_band = waterline_row - 3           # nominal ground surface height
+    hi = 2                                    # highest row a platform may sit at
     GAP = MAX_GAP_TILES
     RISE = MAX_RISE_TILES
 
-    terrain, placed = [], []
+    terrain = []                              # surface shapes: ground / platform
+    ground_runs = []                          # (c0, c1, row)
+    occupied = set()                          # filled cells, for overlap checks
 
-    # 1. base ground: runs separated by jumpable holes (a hole exposes the water)
+    def fill_ground(c0, c1, row):
+        for cc in range(c0, c1 + 1):
+            for rr in range(row, floor_bottom + 1):
+                occupied.add((cc, rr))
+
+    def fill_platform(c0, c1, row):
+        for cc in range(c0, c1 + 1):
+            for rr in range(row, row + PLATFORM_THICKNESS):
+                occupied.add((cc, rr))
+
+    # 1. base ground: surface runs at varied heights (verticality) separated by
+    #    jumpable water holes (a hole exposes the water below)
     c = 0
     while c < W:
-        c1 = min(c + rng.randint(6, 16) - 1, W - 1)
-        _add_rect(terrain, placed, ground_top, c, c1, 3, W, waterline_row)
+        if c >= W - 1:                          # no room for a width-2 run at the edge
+            break                               # trailing gap is closed below
+        c1 = min(c + rng.randint(5, 12) - 1, W - 1)
+        if c1 - c < 1:                          # keep every run at least 2 wide
+            c1 = c + 1
+        row = max(hi + 2, min(floor_bottom - 1, ground_band + rng.randint(-2, 1)))
+        terrain.append({"type": "ground", "row": row, "col_start": c, "col_end": c1})
+        ground_runs.append((c, c1, row))
+        fill_ground(c, c1, row)
         if c1 >= W - 1:
             break
         c = c1 + 1 + rng.randint(2, GAP)        # jumpable hole, then the next run
-    if placed[-1]["c1"] < W - 1:                # close any trailing gap so the exit has ground
+    if ground_runs[-1][1] < W - 1:              # close trailing gap so the exit has ground
+        c0, last_c1, row = ground_runs[-1]
         terrain[-1]["col_end"] = W - 1
-        placed[-1]["c1"] = W - 1
+        fill_ground(last_c1 + 1, W - 1, row)
+        ground_runs[-1] = (c0, W - 1, row)
 
-    occupied = {(col, r) for s in terrain
-                for col in range(s["col_start"], s["col_end"] + 1)
-                for r in range(s["row_start"], s["row_end"] + 1)}
+    # 2. floating platform field — thin solid ledges above the ground, kept clear
+    #    of each other and the ground so they read as separate surfaces
+    anchors = list(ground_runs)
+    platforms = []
 
-    def fits(cells):
-        for (col, r) in cells:
-            if not (hi <= r <= ground_top - 2):
-                return False
-            for dc in (-1, 0, 1):
-                for dr in (-1, 0, 1):
-                    if (col + dc, r + dr) in occupied:
-                        return False
+    def fits(c0, c1, row):
+        if c0 < 0 or c1 >= W or not (hi <= row <= ground_band - 2):
+            return False
+        for cc in range(c0 - 1, c1 + 2):
+            for rr in range(row - 1, row + PLATFORM_THICKNESS + 1):
+                if (cc, rr) in occupied:
+                    return False
         return True
 
-    # 2. floating field — only keep platforms that don't touch existing terrain
-    floating = []
     for _ in range(W):
-        anchor = rng.choice(placed + floating)
+        ac0, ac1, arow = rng.choice(anchors)
+        w = rng.randint(3, 6)
+        row = max(hi, min(ground_band - 2, arow - rng.randint(1, RISE)))
         gap = rng.randint(2, GAP)
-        w = rng.randint(3, 7)
-        top = max(hi, min(ground_top - 2, anchor["top"] - rng.randint(1, RISE)))
-        c0 = anchor["c1"] + gap if rng.random() < 0.5 else anchor["c0"] - gap - w
-        roll = rng.random()
-        if roll < 0.22:
-            cells, dicts = _L_cells(rng, top, c0, w, W, waterline_row)
-        elif roll < 0.4:
-            cells, dicts = _stairs_cells(rng, top, c0, w, W, waterline_row, ground_top - 2)
-        else:
-            cells, dicts = _rect_cells(top, c0, c0 + w - 1, rng.randint(2, 3), W, waterline_row)
-        if cells and fits(cells):
-            terrain += dicts
-            occupied |= cells
-            t = min(r for (_col, r) in cells)
-            cols = sorted(_col for (_col, r) in cells if r == t)
-            floating.append({"top": t, "c0": cols[0], "c1": cols[-1]})
+        c0 = ac1 + gap if rng.random() < 0.5 else ac0 - gap - w
+        c1 = c0 + w - 1
+        if fits(c0, c1, row):
+            terrain.append({"type": "platform", "row": row, "col_start": c0, "col_end": c1})
+            fill_platform(c0, c1, row)
+            platforms.append((c0, c1, row))
+            anchors.append((c0, c1, row))
 
-    # 3. wood bridges across clear, same-height gaps between platforms
-    rows = {}
-    for p in floating:
-        rows.setdefault(p["top"], []).append(p)
-    for top, ps in rows.items():
-        ps.sort(key=lambda p: p["c0"])
-        for a, b in zip(ps, ps[1:]):
-            g0, g1 = a["c1"] + 1, b["c0"] - 1
-            if 2 <= g1 - g0 + 1 <= GAP + 1 and rng.random() < 0.5 \
-                    and all((col, top) not in occupied for col in range(g0, g1 + 1)):
-                terrain.append({"type": "bridge", "row": top, "col_start": g0, "col_end": g1})
-                occupied |= {(col, top) for col in range(g0, g1 + 1)}
-
-    # spawn on the leftmost ground island (its left edge, slight variation)
-    gnd = placed[0]
-    spawn_col = gnd["c0"] + rng.randint(0, min(2, gnd["c1"] - gnd["c0"]))
-    exit_col, save_col = W - 1, spawn_col
+    # spawn on the leftmost ground run; exit on the rightmost (far-right column)
+    g0c0, g0c1, g0row = ground_runs[0]
+    spawn_col = g0c0 + rng.randint(0, min(2, g0c1 - g0c0))
+    spawn_row = g0row - 1
+    save_col = spawn_col
+    exit_col = W - 1
+    exit_row = ground_runs[-1][2] - 1
     reserved = {spawn_col, save_col, exit_col}
 
-    # 4. rewards scale with difficulty: chest on the highest platform, more coins
-    #    the higher (harder to reach) the platform.
+    # standable surfaces: top edge of every ground run and platform
+    spots = []
+    for (c0, c1, row) in ground_runs + platforms:
+        spots += [(cc, row) for cc in range(c0, c1 + 1)]
+
+    # 3. rewards on the highest platforms (chest highest, coins on the next few)
     items = []
-    high = sorted(floating, key=lambda p: p["top"])
+    high = sorted(platforms, key=lambda p: p[2])
     if high:
-        tp = high[0]
-        items.append({"type": "chest", "col": (tp["c0"] + tp["c1"]) // 2, "row": tp["top"] - 1})
-    for rank, p in enumerate(high[1: 1 + rng.randint(5, 8)]):
+        c0, c1, row = high[0]
+        items.append({"type": "chest", "col": (c0 + c1) // 2, "row": row - 1})
+    for rank, (c0, c1, row) in enumerate(high[1: 1 + rng.randint(5, 8)]):
         n_coins = 2 if rank < 3 else 1
-        cx = (p["c0"] + p["c1"]) // 2
-        for j in range(min(n_coins, p["c1"] - p["c0"] + 1)):
-            items.append({"type": "coin", "col": min(p["c1"], cx + j), "row": p["top"] - 1})
+        cx = (c0 + c1) // 2
+        for j in range(min(n_coins, c1 - c0 + 1)):
+            items.append({"type": "coin", "col": min(c1, cx + j), "row": row - 1})
     item_cols = {it["col"] for it in items}
 
-    # 5. enemies on platform tops, clear of doors/spawn and item tiles
-    spots = [(col, p["top"]) for p in (placed + floating) for col in range(p["c0"], p["c1"] + 1)]
-    enemy_spots = [(col, t) for (col, t) in spots if col not in reserved and col not in item_cols]
+    # 4. enemies on surfaces, clear of doors/spawn and item columns
+    enemy_spots = [(cc, row) for (cc, row) in spots
+                   if cc not in reserved and cc not in item_cols]
     rng.shuffle(enemy_spots)
     n = min(rng.randint(2, 6), len(enemy_spots))
-    enemies = [{"col": col, "row": t - 1} for (col, t) in enemy_spots[:n]]
+    enemies = [{"col": cc, "row": row - 1} for (cc, row) in enemy_spots[:n]]
 
     return {
         "name": "level%03d" % index,
@@ -212,13 +170,13 @@ def generate_level(rng, index):
         "width_tiles": W,
         "height_tiles": H,
         "waterline_row": waterline_row,
-        "player_spawn": {"col": spawn_col, "row": ground_top - 1},
+        "player_spawn": {"col": spawn_col, "row": spawn_row},
         "terrain_shapes": terrain,
         "props": [],
         "items": items,
         "enemies": enemies,
-        "save_door": {"col": save_col, "row": ground_top - 1, "target_scene": ""},
-        "exit_door": {"col": exit_col, "row": ground_top - 1, "target_scene": ""},
+        "save_door": {"col": save_col, "row": spawn_row, "target_scene": ""},
+        "exit_door": {"col": exit_col, "row": exit_row, "target_scene": ""},
     }
 
 

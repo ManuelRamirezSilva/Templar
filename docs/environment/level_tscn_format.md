@@ -252,44 +252,62 @@ target_scene = "res://scenes/level2.tscn"
 {
   "name": "level3",
   "biome": "GrassLand",
-  "width_tiles": 80,
+  "width_tiles": 44,
   "height_tiles": 25,
   "waterline_row": 24,
-  "player_spawn": { "col": 2, "row": 22 },
-  "terrain": [
-    { "col": 0, "row": 23, "tileset": 0, "atlas_x": 0, "atlas_y": 0 },
-    { "col": 1, "row": 23, "tileset": 0, "atlas_x": 1, "atlas_y": 1 }
+  "player_spawn": { "col": 2, "row": 21 },
+  "terrain_shapes": [
+    { "type": "ground",   "row": 22, "col_start": 0,  "col_end": 6 },
+    { "type": "ground",   "row": 21, "col_start": 9,  "col_end": 16 },
+    { "type": "platform", "row": 15, "col_start": 12, "col_end": 16 }
   ],
-  "bg_walls": [
-    { "col": 5, "row": 10, "atlas_x": 2, "atlas_y": 4 }
+  "items": [
+    { "type": "coin",  "col": 13, "row": 14 },
+    { "type": "chest", "col": 30, "row": 6 }
   ],
-  "props": [
-    { "type": "tree",    "col": 3, "row": 22 },
-    { "type": "flower1", "col": 4, "row": 22 }
-  ],
+  "props": [],
   "enemies": [
-    { "col": 10, "row": 22 },
-    { "col": 20, "row": 15 }
+    { "col": 10, "row": 20 },
+    { "col": 20, "row": 14 }
   ],
-  "save_door":  { "col": 1,  "row": 22, "target_scene": "" },
-  "exit_door":  { "col": 78, "row": 8,  "target_scene": "res://scenes/level4.tscn" }
+  "save_door":  { "col": 1,  "row": 21, "target_scene": "" },
+  "exit_door":  { "col": 43, "row": 8,  "target_scene": "res://scenes/level4.tscn" }
 }
 ```
 
-`tileset` 0 = `Grassland_Terrain_47Tiles`, 1 = `Grassland_Terrain_ExtraTiles`.
-Atlas coordinates match the tables in `tilemap_terrain_schema_GrassLand.md` and `tileset_47_structure.md`.
+Terrain is a **surface / heightmap target**: each `terrain_shapes` entry carries
+only its walkable top edge — `ground` (filled down to the waterline by the
+converter) or `platform` (a fixed-thickness ledge) — never a filled `row_end`.
+Levels are **16:9** (width derived from height). `props` is supported but the
+generator emits `[]` (decoration is added downstream). See the dataset note below
+for the converter's legacy filled/thin vocabulary.
 
-> **Dataset generation note (2026-06-28):** the procedural generator
-> (`tools/gen_levels.py`) emits a base **ground level with jumpable water holes**
-> plus a field of separated floating platforms. Terrain uses `solid_block`
-> (filled 2D masses, blob-autotiled — touching cells integrate, concave
-> L-junctions get inner corners), one-row `floating_platform` ledges, and wooden
-> `bridge` spans (`{"type":"bridge","row","col_start","col_end"}`); `floor_bar` is
-> no longer generated. It emits **no props** (`"props": []` — decoration is added
-> downstream) and adds an **`items`** list of collectibles —
-> `{"type":"coin"|"chest","col","row"}` — placed on the highest platforms to
-> reward exploration. Props remain supported in this schema and the converter for
-> hand-authored / downstream levels.
+> **Dataset generation note (2026-06-30):** the procedural generator
+> (`tools/gen_levels.py`) now emits terrain as a **surface / heightmap target** in
+> a `terrain_shapes` list — every shape carries only its walkable **top edge**, so
+> the VLM predicts *where* surfaces are (which it reads well) and the converter
+> reconstructs the filled volume below deterministically:
+>
+> ```json
+> "terrain_shapes": [
+>   { "type": "ground",   "row": 15, "col_start": 0,  "col_end": 4 },
+>   { "type": "platform", "row": 11, "col_start": 6,  "col_end": 9 }
+> ]
+> ```
+>
+> `ground` runs fill from `row` down to the waterline (`waterline_row - 1`);
+> `platform` ledges fill a fixed `PLATFORM_THICKNESS` (2-row) slab. No shape
+> contains a `row_end` — the bottom is never a prediction target. Gaps between
+> ground runs are jumpable water holes. Generated levels are **16:9** (width
+> derived from height) to match the user's drawing canvas. The generator emits
+> **no props** (`"props": []` — decoration is added downstream) and an **`items`**
+> list of collectibles — `{"type":"coin"|"chest","col","row"}` — on the highest
+> platforms to reward exploration.
+>
+> The converter still accepts the legacy filled/thin vocabulary
+> (`solid_block {row_start,row_end,...}`, `floor_bar`, `floating_platform`,
+> `bridge`) and `props` for hand-authored / downstream levels; only the generator
+> and the VLM target switched to the surface schema.
 
 ---
 

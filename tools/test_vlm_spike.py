@@ -48,8 +48,20 @@ def test_score_level_selfcheck():
     _selfcheck()   # asserts perfect-vs-degraded internally; raises on regression
 
 
-def test_terrain_cells_solid_block():
+def test_terrain_cells_surface_shapes():
+    # ground / platform are SURFACE shapes: only the top edge (row) is scored,
+    # never the filled volume below — that is the converter's job, not the VLM's.
+    from vlm_spike import terrain_cells
+    cells = terrain_cells([
+        {"type": "ground", "row": 5, "col_start": 0, "col_end": 2},
+        {"type": "platform", "row": 3, "col_start": 4, "col_end": 5},
+    ])
+    assert cells == {(0, 5), (1, 5), (2, 5), (4, 3), (5, 3)}
+
+
+def test_terrain_cells_legacy_solid_block_top_row():
+    # legacy solid_block is scored by its top row only (backward compat)
     from vlm_spike import terrain_cells
     cells = terrain_cells([{"type": "solid_block", "row_start": 4, "row_end": 5,
                             "col_start": 0, "col_end": 1}])
-    assert cells == {(0, 4), (1, 4), (0, 5), (1, 5)}
+    assert cells == {(0, 4), (1, 4)}

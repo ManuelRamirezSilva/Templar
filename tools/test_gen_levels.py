@@ -1,7 +1,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from gen_levels import max_jump_distance_tiles, is_gap_jumpable, MAX_GAP_TILES, MAX_THICK
+from gen_levels import max_jump_distance_tiles, is_gap_jumpable, MAX_GAP_TILES
 import random
 from gen_levels import generate_level
 from tscn_from_json import build_tscn   # the existing converter is the validation oracle
@@ -55,16 +55,12 @@ def test_props_and_enemies_clear_of_doors_and_spawn():
             assert not (e["row"] == sr and e["col"] in reserved), (i, "enemy", e)
 
 
-def _terrain_cells(spec):
+def _surface_cells(spec):
+    """Top-edge (walkable surface) cells of every terrain shape."""
     cells = set()
     for s in spec["terrain_shapes"]:
-        if "row_start" in s:
-            for r in range(s["row_start"], s["row_end"] + 1):
-                for c in range(s["col_start"], s["col_end"] + 1):
-                    cells.add((c, r))
-        else:
-            for c in range(s["col_start"], s["col_end"] + 1):
-                cells.add((c, s["row"]))
+        for c in range(s["col_start"], s["col_end"] + 1):
+            cells.add((c, s["row"]))
     return cells
 
 
@@ -74,21 +70,42 @@ def test_generator_emits_no_props():
         assert generate_level(rng, i)["props"] == []
 
 
-def test_has_solid_block_ground():
+def test_terrain_is_surface_schema():
+    # every shape is a SURFACE: a typed top edge (row + col span), with NO filled
+    # extent (row_start/row_end) for the VLM to paint.
+    rng = random.Random(1)
+    for i in range(30):
+        shapes = generate_level(rng, i)["terrain_shapes"]
+        for s in shapes:
+            assert s["type"] in ("ground", "platform"), s
+            assert "row" in s and "col_start" in s and "col_end" in s, s
+            assert "row_start" not in s and "row_end" not in s, s
+
+
+def test_ground_is_always_present():
     rng = random.Random(1)
     for i in range(20):
         types = {s["type"] for s in generate_level(rng, i)["terrain_shapes"]}
-        assert "solid_block" in types, types
+        assert "ground" in types, types
+
+
+def test_levels_are_16_9():
+    # width:height matches 16:9 within a tile of rounding
+    rng = random.Random(9)
+    for i in range(30):
+        spec = generate_level(rng, i)
+        W, H = spec["width_tiles"], spec["height_tiles"]
+        assert abs(W - H * 16 / 9) <= 0.5, (i, W, H)
 
 
 def test_spawn_near_left_on_ground_and_exit_right():
     rng = random.Random(2)
     for i in range(20):
         spec = generate_level(rng, i)
-        cells = _terrain_cells(spec)
+        cells = _surface_cells(spec)
         sp = spec["player_spawn"]
-        assert sp["col"] <= 2                          # leftmost / almost leftmost
-        assert (sp["col"], sp["row"] + 1) in cells     # standing on a ground island
+        assert sp["col"] <= 2                           # leftmost / almost leftmost
+        assert (sp["col"], sp["row"] + 1) in cells      # standing on a ground surface
         assert spec["exit_door"]["col"] == spec["width_tiles"] - 1
 
 
@@ -97,8 +114,7 @@ def test_levels_have_verticality():
     heights = set()
     for i in range(20):
         for s in generate_level(rng, i)["terrain_shapes"]:
-            if "row_start" in s:
-                heights.add(s["row_start"])
+            heights.add(s["row"])
     assert len(heights) >= 3, heights
 
 
@@ -106,7 +122,7 @@ def test_enemies_stand_on_terrain():
     rng = random.Random(4)
     for i in range(30):
         spec = generate_level(rng, i)
-        cells = _terrain_cells(spec)
+        cells = _surface_cells(spec)
         for e in spec["enemies"]:
             assert (e["col"], e["row"] + 1) in cells, (i, e)
 
@@ -115,29 +131,9 @@ def test_no_duplicate_terrain_cells_after_expand():
     rng = random.Random(5)
     for i in range(30):
         spec = generate_level(rng, i)
-        flat = _expand_shapes(spec["terrain_shapes"])
-        coords = [(c, r) for (c, r, *_rest) in flat]
+        flat = _expand_shapes(spec["terrain_shapes"], spec["waterline_row"] - 1)
+        coords = [(c, r) for (c, r, *_) in flat]
         assert len(coords) == len(set(coords)), i
-
-
-def test_no_tall_pillars():
-    # structures are small/medium: every solid_block is at most MAX_THICK tall
-    rng = random.Random(6)
-    for i in range(30):
-        for s in generate_level(rng, i)["terrain_shapes"]:
-            if "row_start" in s:
-                assert s["row_end"] - s["row_start"] + 1 <= MAX_THICK, (i, s)
-
-
-def test_bridges_appear():
-    # wood bridges show up across a batch (probabilistic, but near-certain over 40)
-    rng = random.Random(7)
-    seen = False
-    for i in range(40):
-        if any(s["type"] == "bridge" for s in generate_level(rng, i)["terrain_shapes"]):
-            seen = True
-            break
-    assert seen, "no bridges generated across 40 levels"
 
 
 def test_no_terrain_at_or_below_waterline():
@@ -145,17 +141,21 @@ def test_no_terrain_at_or_below_waterline():
     for i in range(30):
         spec = generate_level(rng, i)
         wl = spec["waterline_row"]
-        for (c, r) in _terrain_cells(spec):
+        # surfaces sit above the waterline, and the deepest converter fill
+        # (floor_bottom = wl - 1) stays above it too
+        for (c, r) in _surface_cells(spec):
+            assert r < wl, (i, c, r, wl)
+        flat = _expand_shapes(spec["terrain_shapes"], wl - 1)
+        for (c, r, *_) in flat:
             assert r < wl, (i, c, r, wl)
 
 
 def test_min_platform_width():
-    # no single-tile blocks: every solid_block spans at least 2 columns
+    # no single-tile shapes: every surface spans at least 2 columns
     rng = random.Random(11)
     for i in range(30):
         for s in generate_level(rng, i)["terrain_shapes"]:
-            if "row_start" in s:
-                assert s["col_end"] - s["col_start"] + 1 >= 2, (i, s)
+            assert s["col_end"] - s["col_start"] + 1 >= 2, (i, s)
 
 
 def test_items_reward_exploration():
@@ -164,7 +164,7 @@ def test_items_reward_exploration():
     saw_coin = saw_chest = False
     for i in range(20):
         spec = generate_level(rng, i)
-        cells = _terrain_cells(spec)
+        cells = _surface_cells(spec)
         for it in spec.get("items", []):
             assert it["type"] in ("coin", "chest"), it
             assert (it["col"], it["row"] + 1) in cells, (i, it)
@@ -173,18 +173,16 @@ def test_items_reward_exploration():
     assert saw_coin and saw_chest
 
 
-def test_islands_do_not_overlap():
-    # solid_blocks must not share cells — islands stay separated (playable, clean)
+def test_surfaces_do_not_share_cells():
+    # surface top edges never overlap — shapes read as separate ledges
     rng = random.Random(15)
     for i in range(30):
         spec = generate_level(rng, i)
         total, union = 0, set()
         for s in spec["terrain_shapes"]:
-            if "row_start" in s:
-                cs = {(c, r) for c in range(s["col_start"], s["col_end"] + 1)
-                              for r in range(s["row_start"], s["row_end"] + 1)}
-                total += len(cs)
-                union |= cs
+            cs = {(c, s["row"]) for c in range(s["col_start"], s["col_end"] + 1)}
+            total += len(cs)
+            union |= cs
         assert total == len(union), (i, total - len(union))
 
 

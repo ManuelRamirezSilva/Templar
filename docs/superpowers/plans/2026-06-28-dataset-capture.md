@@ -1,5 +1,12 @@
 # Dataset Capture (Sub-project A) Implementation Plan
 
+> **⚠️ Superseded schema (2026-06-30):** terrain is now a **surface / heightmap
+> target** — `terrain_shapes` entries carry only a walkable top edge (`ground` /
+> `platform`), never filled rectangles (`solid_block` / `row_start,row_end`), and
+> props are no longer a prediction target. This dated plan is kept as a historical
+> record; the current schema lives in `docs/environment/level_tscn_format.md` §7,
+> and the full dataset now builds via `tools/build_full_dataset.py`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Produce a `dataset/` folder of paired `(whole-level screenshot.png, ground-truth level.json)` from procedurally- and agent-generated Godot levels.
