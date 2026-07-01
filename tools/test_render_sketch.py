@@ -3,7 +3,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
 from gen_levels import generate_level
-from render_sketch import (render_sketch, render_batch, Grid, DEFAULT_SIZE,
+from render_sketch import (render_sketch, render_batch, Grid, Style, DEFAULT_SIZE,
                            PALETTE, _selfcheck)
 
 
@@ -65,12 +65,14 @@ def _has_ink_near(arr, grid, col, row, color=None, win=18):
 
 
 def test_ink_appears_near_elements():
+    # use the canonical (fixed, colour-exact) style so the colour checks are stable
     s = _spec(7)
-    img = render_sketch(s, seed=11)
+    style = Style.canonical()
+    img = render_sketch(s, seed=11, style=style)
     arr = np.asarray(img)
-    g = Grid(s["width_tiles"], s["height_tiles"], DEFAULT_SIZE)
+    g = Grid(s["width_tiles"], s["height_tiles"], DEFAULT_SIZE, style.margin)
     sp = s["player_spawn"]
-    assert _has_ink_near(arr, g, sp["col"], sp["row"], PALETTE["spawn"]), "no spawn S"
+    assert _has_ink_near(arr, g, sp["col"], sp["row"], PALETTE["spawn"]), "no spawn marker"
     ed = s["exit_door"]
     assert _has_ink_near(arr, g, ed["col"], ed["row"]), "no exit door"
     if s["enemies"]:
@@ -78,7 +80,60 @@ def test_ink_appears_near_elements():
         assert _has_ink_near(arr, g, e["col"], e["row"], PALETTE["enemy"]), "no enemy"
 
 
-def test_batch_writes_pairs_and_is_reproducible():
+def test_styles_differ_across_seeds():
+    # different seeds sample meaningfully different styles (not just line wobble)
+    names = {Style.sample(random.Random(i)).name() for i in range(30)}
+    assert len(names) >= 10, names
+    # and a glyph axis actually varies (e.g. the enemy is not always "eyes")
+    enemies = {Style.sample(random.Random(i)).enemy for i in range(40)}
+    assert len(enemies) >= 3, enemies
+
+
+def test_same_content_different_style_pairs():
+    # the key property for style-invariance training: SAME level, DIFFERENT styles
+    s = _spec(5)
+    a = render_sketch(s, seed=100, style=Style.sample(random.Random(100)))
+    b = render_sketch(s, seed=100, style=Style.sample(random.Random(777)))
+    assert a.tobytes() != b.tobytes(), "two styles of one level should look different"
+    assert Style.sample(random.Random(100)).name() != Style.sample(random.Random(777)).name()
+
+
+def test_canonical_is_deterministic():
+    assert Style.canonical() == Style.canonical()
+    s = _spec(1)
+    st = Style.canonical()
+    assert render_sketch(s, seed=3, style=st).tobytes() == \
+           render_sketch(s, seed=3, style=st).tobytes()
+
+
+def test_force_mono_drops_colour():
+    # a forced-mono style draws in near-grey ink (r≈g≈b), no saturated colour
+    assert Style.sample(random.Random(4), force_mono=True).mono
+    arr = np.asarray(render_sketch(_spec(6), seed=2, mono=True)).astype(int)
+    dark = (arr < 200).any(axis=2)
+    if dark.any():
+        spread = (arr.max(axis=2) - arr.min(axis=2))[dark]
+        assert np.median(spread) < 40, "mono sketch has colour"
+
+
+def test_style_manifest_written(tmp_path=None):
+    root = tempfile.mkdtemp()
+    levels = os.path.join(root, "levels")
+    os.makedirs(levels)
+    rng = random.Random(2)
+    for i in range(2):
+        with open(os.path.join(levels, "level%03d.json" % i), "w") as f:
+            json.dump(generate_level(rng, i), f)
+    manifest = os.path.join(root, "styles.json")
+    render_batch(levels, variants=2, seed=7, style_manifest=manifest)
+    styles = json.load(open(manifest))
+    assert len(styles) == 4                              # 2 levels x 2 variants
+    assert all(k.endswith(".png") for k in styles)
+    # the two variants of a level use different styles
+    assert styles["level000_v0.png"] != styles["level000_v1.png"]
+
+
+def test_batch_renders_in_place_without_duplicating_json():
     root = tempfile.mkdtemp()
     levels = os.path.join(root, "levels")
     os.makedirs(levels)
@@ -86,19 +141,18 @@ def test_batch_writes_pairs_and_is_reproducible():
     for i in range(3):
         with open(os.path.join(levels, "level%03d.json" % i), "w") as f:
             json.dump(generate_level(rng, i), f)
-    out1 = os.path.join(root, "out1")
+    n = render_batch(levels, variants=2, seed=7)         # out defaults to src (in place)
+    assert n == 6
+    files = os.listdir(levels)
+    pngs = sorted(f for f in files if f.endswith(".png"))
+    jsons = [f for f in files if f.endswith(".json")]
+    assert len(pngs) == 6                                # levelNNN_v0/_v1 .png
+    assert len(jsons) == 3                               # specs only — no JSON copies
+    # reproducible across runs (stable seeding) — render again to a side dir
     out2 = os.path.join(root, "out2")
-    n1 = render_batch(levels, out1, variants=2, seed=7)
-    n2 = render_batch(levels, out2, variants=2, seed=7)
-    assert n1 == n2 == 6
-    # each png has a co-located json label
-    pngs = [f for f in os.listdir(out1) if f.endswith(".png")]
-    assert len(pngs) == 6
-    for p in pngs:
-        assert os.path.exists(os.path.join(out1, p.replace(".png", ".json")))
-    # reproducible across runs (stable seeding)
-    sample = sorted(pngs)[0]
-    a = open(os.path.join(out1, sample), "rb").read()
+    render_batch(levels, out2, variants=2, seed=7)
+    sample = pngs[0]
+    a = open(os.path.join(levels, sample), "rb").read()
     b = open(os.path.join(out2, sample), "rb").read()
     assert a == b, "batch render not reproducible"
 

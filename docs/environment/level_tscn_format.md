@@ -295,14 +295,18 @@ for the converter's legacy filled/thin vocabulary.
 > ]
 > ```
 >
-> `ground` runs fill from `row` down to the waterline (`waterline_row - 1`);
-> `platform` ledges fill a fixed `PLATFORM_THICKNESS` (2-row) slab. No shape
-> contains a `row_end` — the bottom is never a prediction target. Gaps between
-> ground runs are jumpable water holes. Generated levels are **16:9** (width
-> derived from height) to match the user's drawing canvas. The generator emits
-> **no props** (`"props": []` — decoration is added downstream) and an **`items`**
-> list of collectibles — `{"type":"coin"|"chest","col","row"}` — on the highest
-> platforms to reward exploration.
+> `ground` runs fill from `row` down to the waterline (`waterline_row - 1`) — used
+> for floors, tall pillars and cliffs; `platform` ledges fill a fixed
+> `PLATFORM_THICKNESS` (2-row) slab. No shape contains a `row_end` — the bottom is
+> never a prediction target. A boolean **`has_water`** toggles the lethal water
+> body: when `false` the bottom is solid ground and `waterline_row` is set to
+> `height_tiles` (off-map). Generated levels are **16:9** (width derived from
+> height) and are drawn from several **archetypes** (classic islands, few long
+> platforms, combat arena, vertical climb, pillars, staircase, plateaus, sparse
+> open) so the dataset spans many structures. The generator emits **no props**
+> (`"props": []` — decoration is added downstream) and an **`items`** list of
+> collectibles — `{"type":"coin"|"chest","col","row"}` — on the highest surfaces
+> to reward exploration.
 >
 > The converter still accepts the legacy filled/thin vocabulary
 > (`solid_block {row_start,row_end,...}`, `floor_bar`, `floating_platform`,

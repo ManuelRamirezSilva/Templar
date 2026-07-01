@@ -33,16 +33,18 @@ Also identify:
 - player_spawn: the player start, marked with an "S". {{"col":C,"row":R}}.
 - enemies: small creature sprites. Each {{"col":C,"row":R}}.
 - items: coins and chests. Each {{"type":"coin"|"chest","col":C,"row":R}}.
-- save_door (near the left/start) and exit_door (near the right/end):
+- save_door (near the start) and exit_door (near the end — far side or up top):
   {{"col":C,"row":R,"target_scene":""}}. Omit a door key if not visible.
-- waterline_row: the row where the water surface begins (bottom strip).
+- has_water: true if a body of water fills the bottom of the level, false if the
+  bottom is solid ground (no water). waterline_row: the row where the water
+  surface begins (use height_tiles if there is no water).
 
 There are NO decorative props — do not output a props list.
 
 Using the Write tool, write a SINGLE JSON object (no prose, no fences) to
 {out} with keys: name ("{name}"), biome ("GrassLand"), width_tiles ({W}),
-height_tiles ({H}), waterline_row, player_spawn, terrain_shapes, items, enemies,
-save_door, exit_door. Then reply: DONE'''
+height_tiles ({H}), waterline_row, has_water, player_spawn, terrain_shapes,
+items, enemies, save_door, exit_door. Then reply: DONE'''
 
 
 # ---------- terrain rasterization ----------
@@ -150,13 +152,14 @@ def score_level(pred, truth, tol=2):
             "width": pred.get("width_tiles") == truth["width_tiles"],
             "height": pred.get("height_tiles") == truth["height_tiles"],
             "waterline": pred.get("waterline_row") == truth["waterline_row"],
+            "has_water": pred.get("has_water") == truth.get("has_water"),
         },
     }
 
 
 def _selfcheck():
     truth = {
-        "width_tiles": 10, "height_tiles": 8, "waterline_row": 7,
+        "width_tiles": 10, "height_tiles": 8, "waterline_row": 7, "has_water": True,
         "player_spawn": {"col": 1, "row": 5},
         "terrain_shapes": [
             {"type": "ground", "row": 6, "col_start": 0, "col_end": 4},
@@ -168,6 +171,7 @@ def _selfcheck():
     }
     s = score_level(truth, truth)
     assert s["terrain"]["iou"] == 1.0, s
+    assert s["dims_ok"]["has_water"]
     assert s["spawn_dist"] == 0
     assert s["enemies"]["recall"] == 1.0
     assert s["items"]["recall"] == 1.0 and s["items"]["type_acc"] == 1.0
@@ -256,6 +260,7 @@ def score_all(truth_dir, pred_dir, mapping_path):
         "item_type_acc": _mean([s["items"]["type_acc"] for _, s in rows]),
         "exit_door_hit_rate": _mean([1.0 if s["exit_door"]["hit"] else 0.0 for _, s in rows]),
         "waterline_acc": _mean([1.0 if s["dims_ok"]["waterline"] else 0.0 for _, s in rows]),
+        "has_water_acc": _mean([1.0 if s["dims_ok"]["has_water"] else 0.0 for _, s in rows]),
         "dims_wh_acc": _mean([1.0 if (s["dims_ok"]["width"] and s["dims_ok"]["height"]) else 0.0
                               for _, s in rows]),
     }

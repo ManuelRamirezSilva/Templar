@@ -314,6 +314,24 @@ def build_tscn(spec: dict) -> str:
     wb_bottom = water_y + 2000
     water_w   = W * 48 + 800
 
+    # Levels can opt out of the lethal water body (has_water=False) — e.g. combat
+    # arenas with a solid floor. Default True for backward compatibility.
+    water_block = ""
+    if spec.get("has_water", True):
+        water_block = f"""[node name="WaterBody" type="ColorRect" parent="."]
+z_index = -4
+offset_left = -400.0
+offset_top = {float(water_y)}
+offset_right = {float(wb_right)}
+offset_bottom = {float(wb_bottom)}
+color = Color(0.1, 0.34, 0.55, 0.65)
+
+[node name="Water" parent="." instance=ExtResource("water")]
+z_index = -3
+position = Vector2(-400.0, {float(water_y - 24)})
+width_px = {float(water_w)}
+"""
+
     # Props nodes
     prop_nodes = []
     for i, p in enumerate(spec.get("props", [])):
@@ -389,19 +407,7 @@ sources/1 = SubResource("atlas1")
 
 [node name="Background" parent="." instance=ExtResource("bg")]
 
-[node name="WaterBody" type="ColorRect" parent="."]
-z_index = -4
-offset_left = -400.0
-offset_top = {float(water_y)}
-offset_right = {float(wb_right)}
-offset_bottom = {float(wb_bottom)}
-color = Color(0.1, 0.34, 0.55, 0.65)
-
-[node name="Water" parent="." instance=ExtResource("water")]
-z_index = -3
-position = Vector2(-400.0, {float(water_y - 24)})
-width_px = {float(water_w)}
-
+{water_block}
 [node name="Terrain" type="TileMapLayer" parent="."]
 texture_filter = 1
 scale = Vector2(3, 3)

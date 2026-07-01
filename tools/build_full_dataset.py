@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Build the full training dataset in one reproducible command.
 
-Wires the Python-only stages together:
+Wires the Python-only stages together. Specs and sketches live in separate
+folders, with no redundant JSON copies — the pairs index maps each sketch to its
+spec across the two folders:
 
-    gen_levels  ->  dataset/levels/levelNNN.json        (ground-truth specs)
-    render_sketch -> dataset/sketches/<tag>.png + .json (training pairs, B)
-    [--tscn]    ->  dataset/tscn/levelNNN.tscn          (for the screenshot eval, A)
+    gen_levels  ->  dataset/levels/levelNNN.json         (ground-truth specs)
+    render_sketch -> dataset/sketches/levelNNN[_vK].png  (sketches, B)
+    [--tscn]    ->  dataset/tscn/levelNNN.tscn           (for the screenshot eval, A)
+    sketch_pairs.jsonl  ->  {"image": sketches/...png, "label": levels/...json}
 
 Everything is deterministic for a given --seed (generator and renderer are both
 seeded), so `(n, variants, seed)` reproduces the exact dataset. The Godot
@@ -16,6 +19,7 @@ note printed at the end / tools/README.md.
     python3 tools/build_full_dataset.py --n 50 --variants 1 --tscn   # + .tscn
 """
 import os
+import re
 import sys
 import json
 import random
@@ -43,20 +47,27 @@ def generate_levels(n, seed, levels_dir):
     return paths
 
 
-def write_pairs_index(sketches_dir, out_path):
+_VARIANT_SUFFIX = re.compile(r"_v\d+$")
+
+
+def write_pairs_index(sketches_dir, levels_dir, out_path):
     """Emit a JSONL training index: one {"image","label"} per sketch, paths
-    relative to the dataset root so a loader can consume it directly."""
+    relative to the dataset root so a loader can consume it directly. The label
+    is the single spec JSON in levels/ — a sketch levelNNN_vK.png maps back to
+    levelNNN.json (the variant suffix is stripped), so the spec is never
+    duplicated even though the two live in separate folders."""
     root = os.path.dirname(os.path.abspath(out_path))
     pngs = sorted(f for f in os.listdir(sketches_dir) if f.endswith(".png"))
     n = 0
     with open(out_path, "w") as f:
         for png in pngs:
-            label = png[:-4] + ".json"
-            if not os.path.exists(os.path.join(sketches_dir, label)):
+            base = _VARIANT_SUFFIX.sub("", png[:-4])      # levelNNN_v2 -> levelNNN
+            label = base + ".json"
+            if not os.path.exists(os.path.join(levels_dir, label)):
                 continue
             rec = {
                 "image": os.path.relpath(os.path.join(sketches_dir, png), root),
-                "label": os.path.relpath(os.path.join(sketches_dir, label), root),
+                "label": os.path.relpath(os.path.join(levels_dir, label), root),
             }
             f.write(json.dumps(rec) + "\n")
             n += 1
@@ -73,6 +84,7 @@ def build(n, variants, seed, out, size=DEFAULT_SIZE, mono=False, make_tscn=False
 
     print("2/%d  rendering sketches (%d variant(s) each)" %
           (3 if make_tscn else 2, variants))
+    # render to a separate folder — no duplicated JSON (the index links the two)
     n_sketches = render_batch(levels_dir, sketches_dir, variants=variants,
                               seed=seed, size=size, mono=mono)
 
@@ -84,7 +96,7 @@ def build(n, variants, seed, out, size=DEFAULT_SIZE, mono=False, make_tscn=False
             print("  WARNING: %d spec(s) failed to convert" % len(failed))
 
     pairs_index = os.path.join(out, "sketch_pairs.jsonl")
-    n_pairs = write_pairs_index(sketches_dir, pairs_index)
+    n_pairs = write_pairs_index(sketches_dir, levels_dir, pairs_index)
 
     manifest = {
         "schema_version": SCHEMA_VERSION,
@@ -94,7 +106,7 @@ def build(n, variants, seed, out, size=DEFAULT_SIZE, mono=False, make_tscn=False
                    "pairs": n_pairs, "tscn": n_tscn},
         "layout": {
             "levels": "levels/levelNNN.json (ground-truth specs)",
-            "sketches": "sketches/<tag>.png + <tag>.json (training pairs)",
+            "sketches": "sketches/levelNNN[_vK].png (sketches; label is levels/levelNNN.json)",
             "pairs_index": os.path.basename(pairs_index),
             "tscn": "tscn/levelNNN.tscn" if make_tscn else None,
         },

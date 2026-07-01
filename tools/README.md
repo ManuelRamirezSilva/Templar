@@ -18,11 +18,15 @@ Output under `dataset/` (git-ignored, reproducible from the seed):
 
 ```
 dataset/levels/levelNNN.json        ground-truth specs
-dataset/sketches/<tag>.png + .json  training pairs (B); <tag> = levelNNN[_vK]
+dataset/sketches/levelNNN[_vK].png  sketches (B); K = variant
 dataset/sketch_pairs.jsonl          {"image","label"} index for the trainer
 dataset/tscn/levelNNN.tscn          only with --tscn (for the screenshot eval)
 dataset/manifest.json               params + counts + schema_version
 ```
+
+Specs and sketches live in separate folders, and the JSON is never duplicated.
+Each sketch's label is its spec: `sketches/levelNNN_vK.png` maps back to
+`levels/levelNNN.json` via the pairs index (variant suffix stripped).
 
 The Godot **screenshot capture** (Sub-project A, for the screenshot→JSON eval) is
 a separate engine step — render the `.tscn`s with `capture.tscn` (below). The
@@ -46,21 +50,28 @@ VLM predicts the surface profile it reads well, not the exact filled extent.
 ## Render hand-drawn sketches (Sub-project B)
 
 ```bash
-# every dataset/levels/*.json -> dataset/sketches/<name>.png + co-located .json,
-# 3 jittered variants each (augmentation), reproducible for a given --seed
+# every dataset/levels/*.json -> dataset/sketches/levelNNN[_vK].png (no JSON copy),
+# 3 variants each — EACH VARIANT A DIFFERENT STYLE. Reproducible for a given --seed.
+# (--out defaults to rendering in place beside the specs if omitted.)
 python3 tools/render_sketch.py batch --src dataset/levels --out dataset/sketches \
-    --variants 3 --seed 7 --size 1024x576
+    --variants 3 --seed 7 --style-manifest dataset/sketch_styles.json
 
 python3 tools/render_sketch.py one dataset/levels/level000.json out.png   # single
-python3 tools/render_sketch.py one ... --mono                             # pencil-only
+python3 tools/render_sketch.py one ... --mono                             # force pencil-only
 ```
 
-Sketches are rendered straight from the JSON at the abstraction a person draws at
-(rough platform boxes, hatched ground baselines, an "S" for spawn, simple
-enemy/coin/chest icons, colour-coded doors, a wavy waterline) with jittered
-multi-pass strokes — matching the user-drawing distribution far better than
-edge-detecting a screenshot would. Colour legend and primitives live in
-`render_sketch.py`.
+Sketches are rendered straight from the JSON at the abstraction a person draws at,
+matching the user-drawing distribution far better than edge-detecting a screenshot
+would. Each render samples a **`Style`** (a "style bank"): per-element glyph
+choices (ground hatch/outline/scribble, platform rect/round/shelf/hatch, enemy
+eyes/spiky/triangle/squiggle, coin/chest/door/water/start-marker variants), pen
+width, line wobbliness, stroke passes, and colour-vs-monochrome with jittered
+colours. **Content is identical across styles** (it's pinned to the JSON), so the
+K variants of a level give the same label in K different hand styles — the
+multi-style augmentation that drives style-invariance (the shared JSON target is
+the supervision pulling them together). `--style-manifest` records the style id
+per image (a domain label) for downstream style-invariance training. Style bank
+and primitives live in `render_sketch.py`.
 
 If Godot is installed as a Flatpak, step 3 is:
 
@@ -87,6 +98,26 @@ reconstructed filled volume. Scored fields: terrain (IoU + ±1-row recall), spaw
 enemies, items (coin/chest), doors, dims/waterline. Props are no longer scored
 (the schema/target has none). The canonical prompt lives in `vlm_spike.py`
 (`PREDICT_PROMPT`) so it can't drift from the schema.
+
+## Fine-tune data (chat SFT + splits) — `make_sft_data.py`
+
+Turn `dataset/` into chat-format JSONL for Qwen2.5-VL SFT (ms-swift /
+LLaMA-Factory `{"messages":[...], "images":[...]}`), split by level:
+
+```bash
+python3 tools/make_sft_data.py --data dataset --out dataset/sft \
+    --holdout-style mono            # needs dataset/sketch_styles.json
+```
+
+Emits `dataset/sft/{train,val,test}.jsonl` (+ `test_style.jsonl` when a style is
+held out) and `split_summary.json`. Each record fuses the sketch (user turn), the
+instruction with this level's grid size (W/H supplied, as at inference), and the
+compact **canonical** level JSON (assistant turn = the loss target). Splits are
+**by level** so a level's style-variants never leak across train/val/test;
+`--holdout-style <substr>` pulls those sketches out of train/val into
+`test_style.jsonl` to measure style generalization (train never sees that style).
+Point the trainer at `train.jsonl`/`val.jsonl`; evaluate predictions with
+`vlm_spike.py score`.
 
 ## Adding hand-designed (agent-authored) levels
 

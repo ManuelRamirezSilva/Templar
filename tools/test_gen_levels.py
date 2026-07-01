@@ -98,15 +98,49 @@ def test_levels_are_16_9():
         assert abs(W - H * 16 / 9) <= 0.5, (i, W, H)
 
 
-def test_spawn_near_left_on_ground_and_exit_right():
+def test_spawn_and_exit_stand_on_terrain():
+    # spawn and exit are placed on real surfaces (archetypes vary where the exit
+    # is — far right, or up top for vertical climbs — so don't assume positions)
     rng = random.Random(2)
-    for i in range(20):
+    for i in range(40):
         spec = generate_level(rng, i)
         cells = _surface_cells(spec)
-        sp = spec["player_spawn"]
-        assert sp["col"] <= 2                           # leftmost / almost leftmost
-        assert (sp["col"], sp["row"] + 1) in cells      # standing on a ground surface
-        assert spec["exit_door"]["col"] == spec["width_tiles"] - 1
+        sp, ex = spec["player_spawn"], spec["exit_door"]
+        assert (sp["col"], sp["row"] + 1) in cells, (i, "spawn", sp)
+        assert (ex["col"], ex["row"] + 1) in cells, (i, "exit", ex)
+
+
+def test_has_water_flag_present_and_bool():
+    rng = random.Random(20)
+    for i in range(30):
+        hw = generate_level(rng, i)["has_water"]
+        assert isinstance(hw, bool), hw
+
+
+def test_no_water_levels_put_waterline_off_map():
+    # when a level has no water, the waterline sits at/below the map bottom so
+    # nothing reads as a water body
+    rng = random.Random(21)
+    for i in range(60):
+        spec = generate_level(rng, i)
+        if not spec["has_water"]:
+            assert spec["waterline_row"] >= spec["height_tiles"], spec["waterline_row"]
+
+
+def test_archetype_variety():
+    # the generator must produce structurally DIFFERENT levels, not one mould
+    rng = random.Random(123)
+    waters, plat_counts, enemy_counts = set(), [], []
+    for i in range(120):
+        spec = generate_level(rng, i)
+        waters.add(spec["has_water"])
+        plat_counts.append(sum(1 for s in spec["terrain_shapes"] if s["type"] == "platform"))
+        enemy_counts.append(len(spec["enemies"]))
+    assert waters == {True, False}, "some levels should have water, some not"
+    assert any(p == 0 for p in plat_counts), "some levels should have no platforms"
+    assert max(plat_counts) >= 6, "some levels should be platform-dense"
+    assert max(enemy_counts) >= 6, "some levels should be combat-heavy"
+    assert min(enemy_counts) <= 1, "some levels should be near-empty of enemies"
 
 
 def test_levels_have_verticality():
@@ -184,6 +218,21 @@ def test_surfaces_do_not_share_cells():
             total += len(cs)
             union |= cs
         assert total == len(union), (i, total - len(union))
+
+
+def test_output_arrays_are_canonically_sorted():
+    # terrain_shapes / items / enemies come out in one consistent order
+    # (left-to-right, top-to-bottom) so the autoregressive training target is
+    # learnable, not an arbitrary permutation.
+    rng = random.Random(17)
+    for i in range(40):
+        spec = generate_level(rng, i)
+        terr = [(s["col_start"], s["row"]) for s in spec["terrain_shapes"]]
+        items = [(it["col"], it["row"]) for it in spec["items"]]
+        enemies = [(e["col"], e["row"]) for e in spec["enemies"]]
+        assert terr == sorted(terr), (i, "terrain", terr)
+        assert items == sorted(items), (i, "items", items)
+        assert enemies == sorted(enemies), (i, "enemies", enemies)
 
 
 def test_spec_with_items_converts():

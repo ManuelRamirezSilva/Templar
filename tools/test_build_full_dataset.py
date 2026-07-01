@@ -10,18 +10,23 @@ def test_build_produces_pairs_and_manifest():
     assert m["counts"]["levels"] == 4
     assert m["counts"]["sketches"] == 8
     assert m["counts"]["pairs"] == 8
-    # every sketch png has a co-located json label
-    sk = os.path.join(out, "sketches")
-    pngs = [f for f in os.listdir(sk) if f.endswith(".png")]
-    assert len(pngs) == 8
-    for p in pngs:
-        assert os.path.exists(os.path.join(sk, p[:-4] + ".json"))
-    # manifest + jsonl index exist and line up
-    assert os.path.exists(os.path.join(out, "manifest.json"))
+    # two folders, no JSON duplication: specs in levels/, sketches in sketches/
+    levels_files = os.listdir(os.path.join(out, "levels"))
+    sketch_files = os.listdir(os.path.join(out, "sketches"))
+    assert [f for f in levels_files if f.endswith(".json")] and \
+        not [f for f in levels_files if f.endswith(".png")]      # specs only
+    assert len([f for f in sketch_files if f.endswith(".png")]) == 8 and \
+        not [f for f in sketch_files if f.endswith(".json")]     # sketches only
+    assert len([f for f in levels_files if f.endswith(".json")]) == 4
+    # the index maps each (variant) png back to its single spec json
     lines = open(os.path.join(out, "sketch_pairs.jsonl")).read().splitlines()
     assert len(lines) == 8
     rec = json.loads(lines[0])
-    assert "image" in rec and "label" in rec
+    assert rec["image"].endswith(".png") and rec["label"].endswith(".json")
+    # paths in the index are relative to the dataset root and resolve to real files
+    assert os.path.exists(os.path.join(out, rec["image"]))
+    assert os.path.exists(os.path.join(out, rec["label"]))
+    assert os.path.exists(os.path.join(out, "manifest.json"))
 
 
 def test_build_is_reproducible():
@@ -36,6 +41,7 @@ def test_build_is_reproducible():
                open(os.path.join(b, "levels", f)).read()
     # identical sketch bytes (deterministic renderer)
     sk = sorted(f for f in os.listdir(os.path.join(a, "sketches")) if f.endswith(".png"))
+    assert sk, "no sketches rendered"
     for f in sk:
         assert open(os.path.join(a, "sketches", f), "rb").read() == \
                open(os.path.join(b, "sketches", f), "rb").read()
