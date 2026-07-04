@@ -12,11 +12,14 @@ const DASH_SPEED := 900.0
 const DASH_TIME := 0.18         # ponytail: dash feel — tune DASH_* in-engine
 const DASH_COOLDOWN := 0.5
 const PROJECTILE := preload("res://scenes/projectile.tscn")
+const HEART_TEX := preload("res://assets/icons/heart.png")
+const SLOT_COLORS := ["Red", "Blue", "Green", "Yellow", "Purple", "White"]
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var hitbox: Area2D = $Hitbox
-@onready var hud: Label = $HUD/Health
-@onready var coin_hud: Label = $HUD/Coins
+@onready var hearts_box: HBoxContainer = $HUD/Hearts
+@onready var coin_count: Label = $HUD/CoinRow/CoinCount
+@onready var slots_box: HBoxContainer = $HUD/Slots
 
 # per-character config, applied from Roster.PLAYERS[Game.character] in _ready
 var cfg: Dictionary
@@ -62,6 +65,7 @@ func _ready() -> void:
 	hitbox.monitoring = false
 	sprite.animation_finished.connect(_on_anim_finished)
 	hitbox.body_entered.connect(_on_hitbox_body_entered)
+	_build_hud()
 	_update_hud()
 
 
@@ -250,6 +254,24 @@ func take_damage(amount := 1) -> void:
 	sprite.play("hurt")
 
 
+func _build_hud() -> void:
+	for i in max_health:
+		hearts_box.add_child(_icon_rect(HEART_TEX, Vector2(48, 45)))
+	for color in SLOT_COLORS:
+		var tex: Texture2D = load("res://assets/abilities/icons_slots_locked/%sLocked.png" % color)
+		slots_box.add_child(_icon_rect(tex, Vector2(48, 48)))
+
+
+static func _icon_rect(tex: Texture2D, size: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = tex
+	r.custom_minimum_size = size
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return r
+
+
 func collect_coin() -> void:
 	Game.coins += 1
 	_update_hud()
@@ -266,5 +288,7 @@ func _die() -> void:
 
 
 func _update_hud() -> void:
-	hud.text = "HP " + "♥".repeat(max(health, 0))
-	coin_hud.text = "Coins: %d" % Game.coins
+	# lost hearts stay visible, just darkened
+	for i in hearts_box.get_child_count():
+		hearts_box.get_child(i).modulate = Color.WHITE if i < health else Color(0.25, 0.25, 0.25)
+	coin_count.text = str(Game.coins)
