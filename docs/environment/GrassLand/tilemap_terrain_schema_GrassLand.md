@@ -125,3 +125,4 @@ Non-blob extras — directional/decorative tiles that are *not* part of the 47-t
 * **Z-Indexing / Layering:** Tileset 3 (`GrassLand_BgAutotile`) must always be rendered on a negative Z-index or background layer, strictly behind Tileset 1 and Tileset 2. Tileset 2 (`ExtraTiles`) shares the same collision layer as Tileset 1 but may be drawn on a higher Z-index if decals or bridges overlap main terrain corners.
 * **Transition Logic:** When placing Slopes from Tileset 2, the bottom and top edges must align perfectly with the top-edge grass tiles from Tileset 1 to ensure smooth player collision and movement.
 * **Exclusions:** For enclosed caves, carve out the terrain and fill the empty space behind it with Tileset 3 (`GrassLand_BgAutotile`) rather than leaving the inner-missing void tiles from the main set exposed.
+

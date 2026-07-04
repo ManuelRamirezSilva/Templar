@@ -12,11 +12,25 @@ var level_index := 0
 # Coins collected this run. Carries across levels, reset on death.
 var coins := 0
 
+# Ability catalog: one per HUD slot color, unlocked by opening chests.
+const ABILITIES := {
+	"Red":    {"name": "Might",      "desc": "+1 attack damage",        "icon": "Red1"},
+	"Blue":   {"name": "Sky Leap",   "desc": "+1 mid-air jump",         "icon": "Blue2"},
+	"Green":  {"name": "Vitality",   "desc": "+1 max heart",            "icon": "Green2"},
+	"Yellow": {"name": "Swiftness",  "desc": "+20% move speed",         "icon": "Yellow2"},
+	"Purple": {"name": "Shadowstep", "desc": "Dash cooldown halved",    "icon": "Purple2"},
+	"White":  {"name": "Aegis",      "desc": "Hit protection lasts 2x", "icon": "White4"},
+}
+
+# Colors unlocked this run (keys of ABILITIES). Survives death, reset on start().
+var abilities: Array[String] = []
+
 
 func start(levels: Array[String]) -> void:
 	playlist = levels
 	level_index = 0
 	coins = 0
+	abilities = []
 	if playlist.is_empty():
 		get_tree().change_scene_to_file("res://scenes/select.tscn")
 		return

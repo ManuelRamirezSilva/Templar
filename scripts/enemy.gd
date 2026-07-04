@@ -104,6 +104,9 @@ func _melee_attack() -> void:
 
 func _shoot(player: Node2D) -> void:
 	attacking = true
+	# stop to shoot: with dir != 0 the walk anim would replace "attack" this same
+	# frame, its loop never finishes, and `attacking` stays stuck true (frozen enemy)
+	dir = 0.0
 	cooldown_t = cfg.cooldown
 	sprite.flip_h = player.position.x < position.x
 	sprite.play("attack")

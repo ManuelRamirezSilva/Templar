@@ -12,8 +12,14 @@ const DASH_SPEED := 900.0
 const DASH_TIME := 0.18         # ponytail: dash feel — tune DASH_* in-engine
 const DASH_COOLDOWN := 0.5
 const PROJECTILE := preload("res://scenes/projectile.tscn")
-const HEART_TEX := preload("res://assets/icons/heart.png")
 const SLOT_COLORS := ["Red", "Blue", "Green", "Yellow", "Purple", "White"]
+
+# heart shimmer/flip frames from the item sheet (row identical to icons/heart.png)
+const ITEM_SHEET := preload("res://assets/items/coins-chests-etc-2-0.png")
+const HEART_FRAME_XS := [400, 416, 432, 448, 464, 480]
+const HEART_FRAME_Y := 225  # content is y 225-240; higher and the row above bleeds in
+static var heart_tex: AnimatedTexture
+static var coin_tex: AnimatedTexture
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var hitbox: Area2D = $Hitbox
@@ -29,6 +35,11 @@ var max_combo := 3
 var can_block := false
 var ranged := false
 var base_damage := 1
+
+# base values above; chest abilities bump these per-run copies
+var max_air_jumps := MAX_AIR_JUMPS
+var dash_cooldown := DASH_COOLDOWN
+var invincible_time := INVINCIBLE_TIME
 
 var attacking := false
 var dead := false
@@ -60,18 +71,29 @@ func _ready() -> void:
 	can_block = cfg.block
 	ranged = cfg.ranged
 	base_damage = cfg.get("damage", 1)
-	hitbox.position.x = 30.0 * cfg.get("reach", 1.0)
+	for color in Game.abilities:
+		_apply_ability_stats(color)
+	health = max_health
+	# melee hitbox spans from the body edge to the weapon tip (roster "tip",
+	# measured from the attack animation), so each weapon hits at its real range
+	var tip: float = cfg.get("tip", 60.0)
+	var hitbox_shape: CollisionShape2D = $Hitbox/HitboxShape
+	hitbox_shape.shape = hitbox_shape.shape.duplicate()
+	hitbox_shape.shape.size.x = tip - 20.0
+	hitbox.position.x = (tip + 20.0) / 2.0
 	sprite.play("idle")
 	hitbox.monitoring = false
 	sprite.animation_finished.connect(_on_anim_finished)
 	hitbox.body_entered.connect(_on_hitbox_body_entered)
 	_build_hud()
 	_update_hud()
+	add_child(Pause.new())
+	Chest.upgrade_placeholders(get_parent())
 
 
 func _physics_process(delta: float) -> void:
 	if is_on_floor():
-		air_jumps_left = MAX_AIR_JUMPS
+		air_jumps_left = max_air_jumps
 	else:
 		velocity.y += GRAVITY * delta
 
@@ -102,7 +124,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2(dash_dir * DASH_SPEED, 0.0)
 		move_and_slide()
 		if dash_t <= 0.0:
-			dash_cd_t = DASH_COOLDOWN
+			dash_cd_t = dash_cooldown
 		return
 	if Input.is_action_just_pressed("dash") and dash_cd_t <= 0.0:
 		dash_dir = -1.0 if sprite.flip_h else 1.0
@@ -248,7 +270,7 @@ func take_damage(amount := 1) -> void:
 	if health <= 0:
 		_die()
 		return
-	invincible_t = INVINCIBLE_TIME
+	invincible_t = invincible_time
 	stagger_t = STAGGER_TIME
 	blink_t = 0.0
 	sprite.play("hurt")
@@ -256,10 +278,67 @@ func take_damage(amount := 1) -> void:
 
 func _build_hud() -> void:
 	for i in max_health:
-		hearts_box.add_child(_icon_rect(HEART_TEX, Vector2(48, 45)))
+		hearts_box.add_child(_icon_rect(_heart_texture(), Vector2(48, 45)))
 	for color in SLOT_COLORS:
-		var tex: Texture2D = load("res://assets/abilities/icons_slots_locked/%sLocked.png" % color)
-		slots_box.add_child(_icon_rect(tex, Vector2(48, 48)))
+		slots_box.add_child(_icon_rect(_slot_texture(color), Vector2(48, 48)))
+	$HUD/CoinRow/CoinIcon.texture = _coin_texture()
+
+
+# Shared AnimatedTextures cropped out of the item sheet into ImageTextures
+# once (AnimatedTexture can't use AtlasTexture).
+static func _sheet_anim(xs: Array, y: int, h: int, dur0: float, dur: float) -> AnimatedTexture:
+	var img := ITEM_SHEET.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var tex := AnimatedTexture.new()
+	tex.frames = xs.size()
+	for i in xs.size():
+		var region := img.get_region(Rect2i(xs[i], y, 16, h))
+		tex.set_frame_texture(i, ImageTexture.create_from_image(region))
+		tex.set_frame_duration(i, dur0 if i == 0 else dur)
+	return tex
+
+
+# hearts hold on the full frame, then do a quick shine-flip in sync
+static func _heart_texture() -> AnimatedTexture:
+	if not heart_tex:
+		heart_tex = _sheet_anim(HEART_FRAME_XS, HEART_FRAME_Y, 15, 2.0, 0.09)
+	return heart_tex
+
+
+# the HUD coin spins continuously, same frames as the world pickups
+static func _coin_texture() -> AnimatedTexture:
+	if not coin_tex:
+		coin_tex = _sheet_anim(Coin.FRAME_XS, Coin.FRAME_Y, 16, 0.1, 0.1)
+	return coin_tex
+
+
+static func _slot_texture(color: String) -> Texture2D:
+	if color in Game.abilities:
+		return load("res://assets/abilities/icons/%s.png" % Game.ABILITIES[color].icon)
+	return load("res://assets/abilities/icons_slots_locked/%sLocked.png" % color)
+
+
+func _apply_ability_stats(color: String) -> void:
+	match color:
+		"Red": base_damage += 1
+		"Blue": max_air_jumps += 1
+		"Green":
+			max_health += 1
+			health = mini(health + 1, max_health)
+		"Yellow": speed *= 1.2
+		"Purple": dash_cooldown *= 0.5
+		"White": invincible_time *= 2.0
+
+
+# Called by an opened chest with the ability the player picked.
+func unlock_ability(color: String) -> void:
+	Game.abilities.append(color)
+	_apply_ability_stats(color)
+	slots_box.get_child(SLOT_COLORS.find(color)).texture = _slot_texture(color)
+	while hearts_box.get_child_count() < max_health:
+		hearts_box.add_child(_icon_rect(_heart_texture(), Vector2(48, 45)))
+	_update_hud()
 
 
 static func _icon_rect(tex: Texture2D, size: Vector2) -> TextureRect:
@@ -284,6 +363,7 @@ func _die() -> void:
 	hitbox.monitoring = false
 	sprite.play("death")
 	await get_tree().create_timer(1.5).timeout
+	get_tree().paused = false  # a chest pick could be up mid-death; never reload frozen
 	get_tree().reload_current_scene()
 
 

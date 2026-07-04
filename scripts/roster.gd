@@ -18,20 +18,23 @@ const PRIEST_BOLT := {
 }
 
 # player fields: dir, speed, hp, combo (1-3), block, ranged
-# optional: reach (hitbox x multiplier), damage (base, default 1), projectile
+# optional: tip (melee hitbox reach in world px — measured as the farthest
+# weapon pixel across the character's attack animation frames, sprite scale 3),
+# damage (base, default 1), projectile
 const PLAYERS := {
 	"knight": {"dir": CHARS + "/Knight/Knight", "speed": 330.0, "hp": 3,
-		"combo": 3, "block": true, "ranged": false},
+		"combo": 3, "block": true, "ranged": false, "tip": 123.0},
 	"templar": {"dir": CHARS + "/Knight Templar/Knight Templar", "speed": 320.0,
-		"hp": 4, "combo": 3, "block": true, "ranged": false},
+		"hp": 4, "combo": 3, "block": true, "ranged": false, "tip": 84.0},
 	"swordsman": {"dir": CHARS + "/Swordsman/Swordsman", "speed": 380.0, "hp": 2,
-		"combo": 3, "block": false, "ranged": false},
+		"combo": 3, "block": false, "ranged": false, "tip": 132.0},
 	"soldier": {"dir": CHARS + "/Soldier/Soldier", "speed": 340.0, "hp": 3,
-		"combo": 3, "block": false, "ranged": false},
+		"combo": 3, "block": false, "ranged": false, "tip": 78.0},
 	"lancer": {"dir": CHARS + "/Lancer/Lancer", "speed": 330.0, "hp": 3,
-		"combo": 3, "block": false, "ranged": false, "reach": 1.6},
+		"combo": 3, "block": false, "ranged": false, "tip": 117.0},
 	"axeman": {"dir": CHARS + "/Armored Axeman/Armored Axeman", "speed": 260.0,
-		"hp": 4, "combo": 3, "block": false, "ranged": false, "damage": 2},
+		"hp": 4, "combo": 3, "block": false, "ranged": false, "damage": 2,
+		"tip": 135.0},
 	"archer": {"dir": CHARS + "/Archer/Archer", "speed": 360.0, "hp": 2,
 		"combo": 1, "block": false, "ranged": true, "projectile": ARROW},
 	"wizard": {"dir": CHARS + "/Wizard/Wizard", "speed": 300.0, "hp": 2,

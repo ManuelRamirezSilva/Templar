@@ -52,15 +52,15 @@ motion_mirroring = Vector2(1344, 0)
 texture_filter = 1
 centered = false
 scale = Vector2(3, 3)
-position = Vector2(0, 360)
+position = Vector2(0, 434)
 texture = ExtResource("3")
 
 [node name="Front" type="ParallaxLayer" parent="."]
-motion_scale = Vector2(0.9, 0.1)
+motion_scale = Vector2(0.9, 0)
 motion_mirroring = Vector2(1344, 0)
 [node name="Sprite2D" type="Sprite2D" parent="Front"]
 texture_filter = 1
 centered = false
 scale = Vector2(3, 3)
-position = Vector2(0, 430)
+position = Vector2(0, 504)
 texture = ExtResource("4")
