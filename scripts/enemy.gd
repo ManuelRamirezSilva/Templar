@@ -9,10 +9,16 @@ const PROJECTILE := preload("res://scenes/projectile.tscn")
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var think_timer: Timer = $ThinkTimer
 @onready var damage_area: Area2D = $DamageArea
+@onready var dmg_shape: CollisionShape2D = $DamageArea/DamageShape
 
 var cfg: Dictionary
+var dmg_w := 52.0
 var speed := 70.0
 var health := 2
+var max_health := 2
+var bar: Node2D
+var bar_fill: ColorRect
+var bar_t := 0.0
 var damage := 1
 var behavior := "wander"
 var dir := 0.0  # -1, 0, or 1
@@ -29,8 +35,14 @@ func _ready() -> void:
 	sprite.sprite_frames = Frames.build(cfg.dir)
 	speed = cfg.speed
 	health = cfg.hp
+	max_health = health
 	damage = cfg.get("damage", 1)
+	_build_bar()
 	behavior = cfg.get("behavior", "wander")
+	# contact box sized to this mob's sprite (roster dmg_w)
+	dmg_w = cfg.get("dmg_w", 52.0)
+	dmg_shape.shape = dmg_shape.shape.duplicate()
+	dmg_shape.shape.size.x = dmg_w
 	sprite.play("idle")
 	think_timer.timeout.connect(_pick_move)
 	damage_area.body_entered.connect(_on_touch_player)
@@ -41,6 +53,11 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y += GRAVITY * delta
+
+	if bar_t > 0.0:
+		bar_t -= delta
+		if bar_t <= 0.0:
+			bar.visible = false
 
 	if dead:
 		velocity.x = 0
@@ -87,6 +104,25 @@ func _physics_process(delta: float) -> void:
 		sprite.play("idle")
 
 
+# small hp bar above the head; hidden until hit, fades out after a beat
+func _build_bar() -> void:
+	bar = Node2D.new()
+	bar.visible = false
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.7)
+	bg.size = Vector2(48, 7)
+	bg.position = Vector2(-24, -84)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(bg)
+	bar_fill = ColorRect.new()
+	bar_fill.color = Color(0.86, 0.12, 0.16)
+	bar_fill.size = Vector2(46, 5)
+	bar_fill.position = Vector2(-23, -83)
+	bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(bar_fill)
+	add_child(bar)
+
+
 func _pick_move() -> void:
 	if dead:
 		return
@@ -96,9 +132,14 @@ func _pick_move() -> void:
 
 func _melee_attack() -> void:
 	# ponytail: the swing is the tell; damage stays contact-based (DamageArea),
-	# no separate melee-window hitbox
+	# no separate melee-window hitbox. During the swing the contact box
+	# stretches forward to the weapon tip (roster atk_range, measured from the
+	# attack sprite), then snaps back in _on_anim_finished.
 	attacking = true
 	cooldown_t = cfg.cooldown
+	var tip: float = cfg.get("atk_range", 70.0)
+	dmg_shape.shape.size.x = dmg_w / 2.0 + tip
+	dmg_shape.position.x = (tip - dmg_w / 2.0) / 2.0 * (-1.0 if sprite.flip_h else 1.0)
 	sprite.play("attack")
 
 
@@ -120,6 +161,8 @@ func _shoot(player: Node2D) -> void:
 func _on_anim_finished() -> void:
 	if sprite.animation == "attack":
 		attacking = false
+		dmg_shape.shape.size.x = dmg_w
+		dmg_shape.position.x = 0.0
 
 
 func _on_touch_player(body: Node) -> void:
@@ -131,6 +174,9 @@ func hit(dmg := 1) -> void:
 	if dead:
 		return
 	health -= dmg
+	bar_fill.size.x = 46.0 * maxf(health, 0) / max_health
+	bar.visible = true
+	bar_t = 2.0
 	if health <= 0:
 		die()
 		return
@@ -144,6 +190,7 @@ func die() -> void:
 	if dead:
 		return
 	dead = true
+	bar.visible = false
 	damage_area.monitoring = false
 	sprite.play("death")
 	await sprite.animation_finished

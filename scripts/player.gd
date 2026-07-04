@@ -41,6 +41,10 @@ var max_air_jumps := MAX_AIR_JUMPS
 var dash_cooldown := DASH_COOLDOWN
 var invincible_time := INVINCIBLE_TIME
 
+var tips: Array = [60.0]
+var hitbox_shape: CollisionShape2D
+var stats_label: Label
+
 var attacking := false
 var dead := false
 var health := 3
@@ -74,13 +78,12 @@ func _ready() -> void:
 	for color in Game.abilities:
 		_apply_ability_stats(color)
 	health = max_health
-	# melee hitbox spans from the body edge to the weapon tip (roster "tip",
-	# measured from the attack animation), so each weapon hits at its real range
-	var tip: float = cfg.get("tip", 60.0)
-	var hitbox_shape: CollisionShape2D = $Hitbox/HitboxShape
+	# melee hitbox spans from the body edge to the weapon tip of the current
+	# combo step (roster "tips", measured per attack animation)
+	tips = cfg.get("tips", [60.0])
+	hitbox_shape = $Hitbox/HitboxShape
 	hitbox_shape.shape = hitbox_shape.shape.duplicate()
-	hitbox_shape.shape.size.x = tip - 20.0
-	hitbox.position.x = (tip + 20.0) / 2.0
+	_set_reach(1)
 	sprite.play("idle")
 	hitbox.monitoring = false
 	sprite.animation_finished.connect(_on_anim_finished)
@@ -206,10 +209,19 @@ func _cancel_attack() -> void:
 	combo_buffer = false
 
 
+func _set_reach(step: int) -> void:
+	var tip: float = tips[clampi(step, 1, tips.size()) - 1]
+	hitbox_shape.shape.size.x = tip - 20.0
+	# keep the current facing; only the distance changes
+	var facing := -1.0 if hitbox.position.x < 0.0 else 1.0
+	hitbox.position.x = facing * (tip + 20.0) / 2.0
+
+
 func _do_attack_step() -> void:
 	# combo: step 1 = attack, 2 = attack2, 3 = attack3 (heavier hit)
 	attacking = true
 	hitbox.monitoring = true
+	_set_reach(combo_step)
 	current_damage = base_damage + (1 if combo_step == 3 else 0)
 	sprite.play("attack" if combo_step == 1 else "attack%d" % combo_step)
 
@@ -282,6 +294,16 @@ func _build_hud() -> void:
 	for color in SLOT_COLORS:
 		slots_box.add_child(_icon_rect(_slot_texture(color), Vector2(48, 48)))
 	$HUD/CoinRow/CoinIcon.texture = _coin_texture()
+	# stat bullet list on the right, under the ability slots; refreshed by _update_hud
+	stats_label = Label.new()
+	stats_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	stats_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	stats_label.offset_right = -16.0
+	stats_label.offset_top = 72.0
+	stats_label.add_theme_font_size_override("font_size", 20)
+	stats_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	stats_label.add_theme_constant_override("outline_size", 12)
+	$HUD.add_child(stats_label)
 
 
 # Shared AnimatedTextures cropped out of the item sheet into ImageTextures
@@ -372,3 +394,5 @@ func _update_hud() -> void:
 	for i in hearts_box.get_child_count():
 		hearts_box.get_child(i).modulate = Color.WHITE if i < health else Color(0.25, 0.25, 0.25)
 	coin_count.text = str(Game.coins)
+	stats_label.text = "- DMG %d\n- SPD %d\n- JUMP %d\n- DASH %.1fs\n- GUARD %.1fs" % [
+		base_damage, speed, max_air_jumps + 1, dash_cooldown, invincible_time]

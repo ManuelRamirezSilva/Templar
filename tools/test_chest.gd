@@ -35,10 +35,14 @@ func _ready() -> void:
 	var slot: TextureRect = player.slots_box.get_child(player.SLOT_COLORS.find(color))
 	_assert("icons_slots_locked" not in slot.texture.resource_path, "HUD slot shows unlocked icon")
 
-	# knight's melee hitbox tip must sit at the measured weapon reach (123px)
+	# knight's melee hitbox tip follows the combo step's measured weapon reach
 	var hb: Area2D = player.get_node("Hitbox")
 	var hs: CollisionShape2D = hb.get_node("HitboxShape")
-	_assert(absf(hb.position.x) + hs.shape.size.x / 2.0 == 123.0, "knight hitbox tip at weapon reach")
+	_assert(absf(hb.position.x) + hs.shape.size.x / 2.0 == 60.0, "knight step-1 tip at 60")
+	player.combo_step = 3
+	player._do_attack_step()
+	_assert(absf(hb.position.x) + hs.shape.size.x / 2.0 == 123.0, "knight step-3 tip at 123")
+	player._cancel_attack()
 
 	# HUD coin icon spins
 	_assert(player.get_node("HUD/CoinRow/CoinIcon").texture is AnimatedTexture, "HUD coin animated")
@@ -80,6 +84,31 @@ func _ready() -> void:
 	arch.dir = 1.0
 	await get_tree().create_timer(1.4).timeout  # shoots immediately; anim well over
 	_assert(not arch.attacking, "archer not stuck in attacking after shot")
+
+	# melee swing stretches the contact box to the weapon tip, then restores
+	var orc := (load("res://scenes/enemy.tscn") as PackedScene).instantiate()
+	orc.kind = "orc"
+	player.get_parent().add_child(orc)
+	orc.global_position = player.global_position + Vector2(-2000, 0)  # out of aggro
+	orc.think_timer.stop()
+	var base_w: float = orc.dmg_shape.shape.size.x
+	_assert(base_w == 72.0, "orc contact box sized from sprite (72)")
+	orc._melee_attack()
+	_assert(orc.dmg_shape.shape.size.x == 72.0 / 2.0 + 70.0, "orc swing reaches weapon tip")
+	_assert(orc.dmg_shape.position.x != 0.0, "orc swing box shifted forward")
+	orc._on_anim_finished()
+	_assert(orc.dmg_shape.shape.size.x == base_w and orc.dmg_shape.position.x == 0.0,
+		"orc contact box restored after swing")
+
+	# hp bar appears above a hit enemy and reflects the damage
+	_assert(not orc.bar.visible, "enemy hp bar hidden before any hit")
+	orc.hit(1)
+	_assert(orc.bar.visible, "enemy hp bar shows on hit")
+	_assert(is_equal_approx(orc.bar_fill.size.x, 46.0 * 2.0 / 3.0), "enemy hp bar reflects damage")
+
+	# player stats readout in the HUD
+	_assert("DMG" in player.stats_label.text and "SPD" in player.stats_label.text,
+		"player stats shown in HUD")
 
 	# ESC opens the pause menu and pauses; ESC again closes
 	_press_esc()
