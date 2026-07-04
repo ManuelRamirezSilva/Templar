@@ -2,7 +2,7 @@ extends Control
 # Character select: one square-chip card per Roster.PLAYERS entry.
 
 const SQUARE_CHIP := preload("res://assets/menu/square-chip.png")
-const SQUARE_REGION := Rect2(238, 79, 1059, 837)  # content bbox — crops transparent padding
+const SQUARE_REGION := Rect2(242, 80, 1052, 844)  # content bbox — crops transparent padding
 
 
 func _ready() -> void:
@@ -21,27 +21,43 @@ func _ready() -> void:
 		btn.mouse_entered.connect(func(): btn.modulate = Color(1.15, 1.15, 1.15))
 		btn.mouse_exited.connect(func(): btn.modulate = Color.WHITE)
 		btn.pressed.connect(_pick.bind(id))
-		var portrait := AtlasTexture.new()
-		portrait.atlas = load("%s/%s-Idle.png" % [cfg.dir, cfg.dir.get_file()])
-		portrait.region = Rect2(0, 0, 100, 100)
-		var p := TextureRect.new()
-		p.texture = portrait
-		p.set_anchors_preset(Control.PRESET_FULL_RECT)
-		p.offset_left = 20.0
-		p.offset_top = 2.0
-		p.offset_right = -20.0
-		p.offset_bottom = -2.0
-		p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		btn.add_child(p)
+		btn.add_child(_portrait(cfg.dir))
 		var label := Label.new()
 		label.text = cfg.dir.get_file()
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(btn)
 		box.add_child(label)
 		grid.add_child(box)
+	var back := Ui.chip_button("Back", Vector2(220, 70), 28)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	$Center/VBox.add_child(back)
+
+
+# The 100x100 idle frames are mostly empty space; crop to the character's
+# actual pixels so portraits render big inside the card.
+func _portrait(dir: String) -> TextureRect:
+	var sheet: Texture2D = load("%s/%s-Idle.png" % [dir, dir.get_file()])
+	var img := sheet.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var used := img.get_region(Rect2i(0, 0, 100, 100)).get_used_rect().grow(4) \
+		.intersection(Rect2i(0, 0, 100, 100))
+	var portrait := AtlasTexture.new()
+	portrait.atlas = sheet
+	portrait.region = Rect2(used)
+	var p := TextureRect.new()
+	p.texture = portrait
+	p.set_anchors_preset(Control.PRESET_FULL_RECT)
+	p.offset_left = 16.0
+	p.offset_top = 8.0
+	p.offset_right = -16.0
+	p.offset_bottom = -8.0
+	p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
 
 
 func _pick(id: String) -> void:

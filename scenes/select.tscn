@@ -27,7 +27,7 @@ theme_override_constants/separation = 24
 
 [node name="Title" type="Label" parent="Center/VBox"]
 theme_override_font_sizes/font_size = 36
-text = "TEMPLAR — Choose your character"
+text = "Choose your character"
 horizontal_alignment = 1
 
 [node name="Grid" type="GridContainer" parent="Center/VBox"]
