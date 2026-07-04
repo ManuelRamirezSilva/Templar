@@ -1,7 +1,6 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/enemy.gd" id="1"]
-[ext_resource type="SpriteFrames" path="res://scenes/slime_frames.tres" id="2"]
 
 [sub_resource type="RectangleShape2D" id="body"]
 size = Vector2(44, 26)
@@ -18,9 +17,6 @@ script = ExtResource("1")
 texture_filter = 1
 scale = Vector2(3, 3)
 position = Vector2(0, -21)
-sprite_frames = ExtResource("2")
-animation = &"idle"
-autoplay = "idle"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, -13)
