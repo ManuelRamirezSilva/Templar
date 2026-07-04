@@ -1,9 +1,7 @@
 extends CharacterBody2D
 
-const SPEED := 330.0            # 1.5x of the original 220
 const JUMP_VELOCITY := -560.0
 const GRAVITY := 1400.0
-const MAX_HEALTH := 3
 const INVINCIBLE_TIME := 1.0
 const STAGGER_TIME := 0.3
 const JUMP_WINDUP := 0.1        # jump anim plays this long before liftoff
@@ -13,14 +11,24 @@ const MAX_AIR_JUMPS := 1        # extra mid-air jumps (1 = double jump)
 const DASH_SPEED := 900.0
 const DASH_TIME := 0.18         # ponytail: dash feel — tune DASH_* in-engine
 const DASH_COOLDOWN := 0.5
+const PROJECTILE := preload("res://scenes/projectile.tscn")
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var hitbox: Area2D = $Hitbox
 @onready var hud: Label = $HUD/Health
 
+# per-character config, applied from Roster.PLAYERS[Game.character] in _ready
+var cfg: Dictionary
+var speed := 330.0
+var max_health := 3
+var max_combo := 3
+var can_block := false
+var ranged := false
+var base_damage := 1
+
 var attacking := false
 var dead := false
-var health := MAX_HEALTH
+var health := 3
 var stagger_t := 0.0
 var invincible_t := 0.0
 var jump_windup_t := 0.0
@@ -37,6 +45,19 @@ var current_damage := 1
 
 func _ready() -> void:
 	add_to_group("player")
+	if not Roster.PLAYERS.has(Game.character):
+		push_error("unknown character '%s', falling back to knight" % Game.character)
+	cfg = Roster.PLAYERS.get(Game.character, Roster.PLAYERS["knight"])
+	sprite.sprite_frames = Frames.build(cfg.dir)
+	speed = cfg.speed
+	max_health = cfg.hp
+	health = max_health
+	max_combo = cfg.combo
+	can_block = cfg.block
+	ranged = cfg.ranged
+	base_damage = cfg.get("damage", 1)
+	hitbox.position.x = 30.0 * cfg.get("reach", 1.0)
+	sprite.play("idle")
 	hitbox.monitoring = false
 	sprite.animation_finished.connect(_on_anim_finished)
 	hitbox.body_entered.connect(_on_hitbox_body_entered)
@@ -57,13 +78,13 @@ func _physics_process(delta: float) -> void:
 	_tick_invincibility(delta)
 
 	if dead:
-		velocity.x = move_toward(velocity.x, 0, SPEED)
+		velocity.x = move_toward(velocity.x, 0, speed)
 		move_and_slide()
 		return
 
 	if stagger_t > 0.0:
 		stagger_t -= delta
-		velocity.x = move_toward(velocity.x, 0, SPEED * 0.05)
+		velocity.x = move_toward(velocity.x, 0, speed * 0.05)
 		move_and_slide()
 		return
 
@@ -92,7 +113,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# block: a rooted defensive stance; negates damage in take_damage()
-	if is_on_floor() and not attacking and Input.is_action_pressed("block"):
+	if can_block and is_on_floor() and not attacking and Input.is_action_pressed("block"):
 		blocking = true
 		velocity.x = 0.0
 		sprite.play("block")
@@ -118,15 +139,18 @@ func _physics_process(delta: float) -> void:
 			sprite.play("jump")
 
 	if Input.is_action_just_pressed("attack"):
-		if not attacking:
+		if attacking:
+			if not ranged and combo_step < max_combo:
+				combo_buffer = true
+		elif ranged:
+			_shoot()
+		else:
 			combo_step = 1
 			_do_attack_step()
-		elif combo_step < 3:
-			combo_buffer = true
 
 	var dir := Input.get_axis("move_left", "move_right")
 	# you can move freely while attacking, on the ground or in the air
-	velocity.x = dir * SPEED
+	velocity.x = dir * speed
 	if dir != 0:
 		sprite.flip_h = dir < 0
 		hitbox.position.x = abs(hitbox.position.x) * (-1 if dir < 0 else 1)
@@ -156,16 +180,26 @@ func _cancel_attack() -> void:
 
 
 func _do_attack_step() -> void:
-	# combo: step 1 = attack, 2 = attack2, 3 = attack3 (heavier hits)
+	# combo: step 1 = attack, 2 = attack2, 3 = attack3 (heavier hit)
 	attacking = true
 	hitbox.monitoring = true
-	current_damage = 2 if combo_step == 3 else 1
+	current_damage = base_damage + (1 if combo_step == 3 else 0)
 	sprite.play("attack" if combo_step == 1 else "attack%d" % combo_step)
+
+
+func _shoot() -> void:
+	attacking = true
+	sprite.play("attack")
+	var facing := -1.0 if sprite.flip_h else 1.0
+	var p := PROJECTILE.instantiate()
+	p.setup(cfg.projectile, Vector2(facing, 0.0), true, base_damage)
+	p.position = position + Vector2(facing * 40.0, -30.0)
+	get_parent().add_child(p)
 
 
 func _on_anim_finished() -> void:
 	if sprite.animation in ["attack", "attack2", "attack3"]:
-		if combo_buffer and combo_step < 3:
+		if combo_buffer and combo_step < max_combo:
 			combo_buffer = false
 			combo_step += 1
 			_do_attack_step()
@@ -192,14 +226,14 @@ func _on_hitbox_body_entered(body: Node) -> void:
 		body.hit(current_damage)
 
 
-func take_damage() -> void:
+func take_damage(amount := 1) -> void:
 	if invincible_t > 0.0 or dead:
 		return
 	if blocking:
 		# guarded: no damage, just a small shove backward
 		velocity.x = KNOCKBACK.x * 0.3 * (1.0 if sprite.flip_h else -1.0)
 		return
-	health -= 1
+	health -= amount
 	_update_hud()
 	# a hit cancels any in-progress attack, else `attacking` stays stuck true
 	# (its anim never finishes) and locks horizontal movement afterwards
