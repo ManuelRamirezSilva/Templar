@@ -199,4 +199,4 @@ target_scene = ""
 [node name="ExitDoor" parent="." instance=ExtResource("door")]
 position = Vector2(2040.0, 1008.0)
 door_texture = ExtResource("entry2")
-target_scene = ""
+next_door = true

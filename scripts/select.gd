@@ -26,4 +26,4 @@ func _ready() -> void:
 
 func _pick(id: String) -> void:
 	Game.character = id
-	get_tree().change_scene_to_file("res://scenes/level002.tscn")
+	Game.start(["res://scenes/level002.tscn"])

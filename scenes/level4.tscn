@@ -270,4 +270,4 @@ target_scene = ""
 [node name="ExitDoor" parent="." instance=ExtResource("door")]
 position = Vector2(2520.0, 96.0)
 door_texture = ExtResource("entry2")
-target_scene = "res://scenes/level5.tscn"
+next_door = true
