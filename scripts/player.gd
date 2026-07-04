@@ -16,6 +16,7 @@ const PROJECTILE := preload("res://scenes/projectile.tscn")
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var hitbox: Area2D = $Hitbox
 @onready var hud: Label = $HUD/Health
+@onready var coin_hud: Label = $HUD/Coins
 
 # per-character config, applied from Roster.PLAYERS[Game.character] in _ready
 var cfg: Dictionary
@@ -249,7 +250,13 @@ func take_damage(amount := 1) -> void:
 	sprite.play("hurt")
 
 
+func collect_coin() -> void:
+	Game.coins += 1
+	_update_hud()
+
+
 func _die() -> void:
+	Game.coins = 0
 	dead = true
 	invincible_t = 999.0
 	hitbox.monitoring = false
@@ -260,3 +267,4 @@ func _die() -> void:
 
 func _update_hud() -> void:
 	hud.text = "HP " + "♥".repeat(max(health, 0))
+	coin_hud.text = "Coins: %d" % Game.coins

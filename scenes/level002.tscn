@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Terrain/Grassland_Terrain_47Tiles.png" id="terrain_tex"]
 [ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Terrain/Grassland_Terrain_ExtraTiles.png" id="extra_tex"]
@@ -11,6 +11,7 @@
 [ext_resource type="Texture2D" path="res://assets/environment/GrassLand/Props/GrassLand_Entry_2.png" id="entry2"]
 [ext_resource type="Texture2D" path="res://assets/items/chest.png" id="i_chest"]
 [ext_resource type="Texture2D" path="res://assets/items/coin.png" id="i_coin"]
+[ext_resource type="PackedScene" path="res://scenes/coin.tscn" id="coin"]
 
 [sub_resource type="TileSetAtlasSource" id="atlas0"]
 texture = ExtResource("terrain_tex")
@@ -171,46 +172,22 @@ texture_filter = 1
 scale = Vector2(2, 2)
 position = Vector2(888.0, 72.0)
 texture = ExtResource("i_chest")
-[node name="Coin1" type="Sprite2D" parent="Items"]
-texture_filter = 1
-scale = Vector2(2, 2)
+[node name="Coin1" parent="Items" instance=ExtResource("coin")]
 position = Vector2(1224.0, 72.0)
-texture = ExtResource("i_coin")
-[node name="Coin2" type="Sprite2D" parent="Items"]
-texture_filter = 1
-scale = Vector2(2, 2)
+[node name="Coin2" parent="Items" instance=ExtResource("coin")]
 position = Vector2(1272.0, 72.0)
-texture = ExtResource("i_coin")
-[node name="Coin3" type="Sprite2D" parent="Items"]
-texture_filter = 1
-scale = Vector2(2, 2)
+[node name="Coin3" parent="Items" instance=ExtResource("coin")]
 position = Vector2(1176.0, 216.0)
-texture = ExtResource("i_coin")
-[node name="Coin4" type="Sprite2D" parent="Items"]
-texture_filter = 1
-scale = Vector2(2, 2)
+[node name="Coin4" parent="Items" instance=ExtResource("coin")]
 position = Vector2(1224.0, 216.0)
-texture = ExtResource("i_coin")
-[node name="Coin5" type="Sprite2D" parent="Items"]
-texture_filter = 1
-scale = Vector2(2, 2)
+[node name="Coin5" parent="Items" instance=ExtResource("coin")]
 position = Vector2(600.0, 216.0)
-texture = ExtResource("i_coin")
-[node name="Coin6" type="Sprite2D" parent="Items"]
-texture_filter = 1
-scale = Vector2(2, 2)
+[node name="Coin6" parent="Items" instance=ExtResource("coin")]
 position = Vector2(648.0, 216.0)
-texture = ExtResource("i_coin")
-[node name="Coin7" type="Sprite2D" parent="Items"]
-texture_filter = 1
-scale = Vector2(2, 2)
+[node name="Coin7" parent="Items" instance=ExtResource("coin")]
 position = Vector2(312.0, 360.0)
-texture = ExtResource("i_coin")
-[node name="Coin8" type="Sprite2D" parent="Items"]
-texture_filter = 1
-scale = Vector2(2, 2)
+[node name="Coin8" parent="Items" instance=ExtResource("coin")]
 position = Vector2(984.0, 408.0)
-texture = ExtResource("i_coin")
 
 [node name="Player" parent="." instance=ExtResource("player")]
 position = Vector2(120.0, 1032.0)
