@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/menu.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/menu/menu_background.png" id="2"]
@@ -7,11 +7,25 @@
 
 [sub_resource type="AtlasTexture" id="title_at"]
 atlas = ExtResource("3")
-region = Rect2(60, 180, 1396, 684)
+region = Rect2(83, 198, 1363, 656)
 
 [sub_resource type="AtlasTexture" id="panel_at"]
 atlas = ExtResource("4")
-region = Rect2(222, 60, 1092, 864)
+region = Rect2(238, 79, 1059, 837)
+
+[sub_resource type="StyleBoxFlat" id="slider_bg"]
+bg_color = Color(0.12, 0.08, 0.08, 0.9)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="slider_fill"]
+bg_color = Color(0.86, 0.08, 0.24, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [node name="Menu" type="Control"]
 anchors_preset = 15
@@ -92,13 +106,19 @@ text = "Master Volume"
 horizontal_alignment = 1
 
 [node name="Volume" type="HSlider" parent="Overlay/Center/Panel/Content"]
-custom_minimum_size = Vector2(0, 24)
+custom_minimum_size = Vector2(200, 16)
+size_flags_horizontal = 4
 max_value = 1.0
 step = 0.05
 value = 1.0
+theme_override_styles/slider = SubResource("slider_bg")
+theme_override_styles/grabber_area = SubResource("slider_fill")
+theme_override_styles/grabber_area_highlight = SubResource("slider_fill")
 
 [node name="Fullscreen" type="CheckButton" parent="Overlay/Center/Panel/Content"]
+flat = true
 text = "Fullscreen"
 
 [node name="Back" type="Button" parent="Overlay/Center/Panel/Content"]
+flat = true
 text = "Back"

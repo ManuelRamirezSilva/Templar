@@ -1,7 +1,7 @@
 extends Control
 
 const CHIP_TEX := preload("res://assets/menu/chip.png")
-const CHIP_REGION := Rect2(0, 121, 1331, 424)  # content bbox — crops transparent padding
+const CHIP_REGION := Rect2(0, 122, 1331, 403)  # content bbox — crops transparent padding
 const CRIMSON := Color(0.86, 0.08, 0.24)
 
 @onready var title: TextureRect = $Title

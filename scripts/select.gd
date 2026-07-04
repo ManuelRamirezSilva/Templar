@@ -2,7 +2,7 @@ extends Control
 # Character select: one square-chip card per Roster.PLAYERS entry.
 
 const SQUARE_CHIP := preload("res://assets/menu/square-chip.png")
-const SQUARE_REGION := Rect2(222, 60, 1092, 864)  # content bbox — crops transparent padding
+const SQUARE_REGION := Rect2(238, 79, 1059, 837)  # content bbox — crops transparent padding
 
 
 func _ready() -> void:
@@ -27,10 +27,10 @@ func _ready() -> void:
 		var p := TextureRect.new()
 		p.texture = portrait
 		p.set_anchors_preset(Control.PRESET_FULL_RECT)
-		p.offset_left = 29.0
-		p.offset_top = 7.0
-		p.offset_right = -29.0
-		p.offset_bottom = -7.0
+		p.offset_left = 20.0
+		p.offset_top = 2.0
+		p.offset_right = -20.0
+		p.offset_bottom = -2.0
 		p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
