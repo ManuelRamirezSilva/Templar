@@ -1,9 +1,17 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/menu.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/menu/menu_background.png" id="2"]
 [ext_resource type="Texture2D" path="res://assets/menu/title.png" id="3"]
 [ext_resource type="Texture2D" path="res://assets/menu/square-chip.png" id="4"]
+
+[sub_resource type="AtlasTexture" id="title_at"]
+atlas = ExtResource("3")
+region = Rect2(60, 180, 1396, 684)
+
+[sub_resource type="AtlasTexture" id="panel_at"]
+atlas = ExtResource("4")
+region = Rect2(222, 60, 1092, 864)
 
 [node name="Menu" type="Control"]
 anchors_preset = 15
@@ -23,11 +31,12 @@ stretch_mode = 6
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -350.0
-offset_top = 10.0
+offset_top = 8.0
 offset_right = 350.0
 offset_bottom = 290.0
 grow_horizontal = 2
-texture = ExtResource("3")
+mouse_filter = 2
+texture = SubResource("title_at")
 expand_mode = 1
 stretch_mode = 5
 
@@ -36,49 +45,60 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -144.0
-offset_top = -470.0
-offset_right = 144.0
-offset_bottom = -22.0
+offset_left = -150.0
+offset_top = -360.0
+offset_right = 150.0
+offset_bottom = -44.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_constants/separation = 8
 
-[node name="Overlay" type="CenterContainer" parent="."]
+[node name="Overlay" type="Control" parent="."]
 visible = false
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 
-[node name="Panel" type="TextureRect" parent="Overlay"]
-custom_minimum_size = Vector2(520, 340)
-texture = ExtResource("4")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="Content" type="VBoxContainer" parent="Overlay/Panel"]
+[node name="Dim" type="ColorRect" parent="Overlay"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 90.0
-offset_top = 70.0
-offset_right = -90.0
-offset_bottom = -70.0
+color = Color(0, 0, 0, 0.6)
+
+[node name="Center" type="CenterContainer" parent="Overlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="TextureRect" parent="Overlay/Center"]
+custom_minimum_size = Vector2(520, 411)
+texture = SubResource("panel_at")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Content" type="VBoxContainer" parent="Overlay/Center/Panel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 80.0
+offset_top = 60.0
+offset_right = -80.0
+offset_bottom = -60.0
 theme_override_constants/separation = 12
 alignment = 1
 
-[node name="VolLabel" type="Label" parent="Overlay/Panel/Content"]
+[node name="VolLabel" type="Label" parent="Overlay/Center/Panel/Content"]
 text = "Master Volume"
 horizontal_alignment = 1
 
-[node name="Volume" type="HSlider" parent="Overlay/Panel/Content"]
+[node name="Volume" type="HSlider" parent="Overlay/Center/Panel/Content"]
 custom_minimum_size = Vector2(0, 24)
 max_value = 1.0
 step = 0.05
 value = 1.0
 
-[node name="Fullscreen" type="CheckButton" parent="Overlay/Panel/Content"]
+[node name="Fullscreen" type="CheckButton" parent="Overlay/Center/Panel/Content"]
 text = "Fullscreen"
 
-[node name="Back" type="Button" parent="Overlay/Panel/Content"]
+[node name="Back" type="Button" parent="Overlay/Center/Panel/Content"]
 text = "Back"
