@@ -129,3 +129,15 @@ def test_call_vlm_sends_image_and_prompt():
         assert _FakeVLM.last_request["temperature"] == 0
     finally:
         srv.shutdown()
+
+
+def test_exit_door_advances_playlist_when_no_target():
+    from tscn_from_json import build_tscn
+    tscn = build_tscn(json.loads(json.dumps(SPEC)))
+    exit_block = tscn.split('[node name="ExitDoor"')[1]
+    assert "next_door = true" in exit_block
+    # explicit targets still win — no next_door emitted then
+    spec2 = json.loads(json.dumps(SPEC))
+    spec2["exit_door"]["target_scene"] = "res://scenes/level002.tscn"
+    tscn2 = build_tscn(spec2)
+    assert "next_door" not in tscn2.split('[node name="ExitDoor"')[1]

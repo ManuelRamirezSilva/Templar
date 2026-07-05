@@ -371,6 +371,9 @@ position = Vector2({ex}, {ey})""")
     ed = spec["exit_door"]
     sx, sy = _door_position(sd["col"], sd["row"])
     ex_, ey_ = _door_position(ed["col"], ed["row"])
+    # Doors without an explicit target advance Game's playlist (door.gd
+    # next_door) — this is what lets community levels chain newest -> older.
+    ed_next = "" if ed["target_scene"] else "\nnext_door = true"
     door_nodes = f"""
 [node name="SaveDoor" parent="." instance=ExtResource("door")]
 position = Vector2({sx}, {sy})
@@ -380,7 +383,7 @@ target_scene = "{sd['target_scene']}"
 [node name="ExitDoor" parent="." instance=ExtResource("door")]
 position = Vector2({ex_}, {ey_})
 door_texture = ExtResource("entry2")
-target_scene = "{ed['target_scene']}"
+target_scene = "{ed['target_scene']}"{ed_next}
 """
 
     return f"""[gd_scene load_steps={load_steps} format=3]
