@@ -62,4 +62,8 @@ func _portrait(dir: String) -> TextureRect:
 
 func _pick(id: String) -> void:
 	Game.character = id
-	Game.start(["res://scenes/level002.tscn"])
+	var levels: Array[String] = Game.queued_levels.duplicate()
+	Game.queued_levels.clear()
+	if levels.is_empty():
+		levels = ["res://scenes/level002.tscn"]
+	Game.start(levels)

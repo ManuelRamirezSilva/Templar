@@ -12,7 +12,11 @@ var _t := 0.0
 
 func _ready() -> void:
 	_title_base_y = title.position.y
-	for entry in [["Play", _on_play], ["Settings", _on_settings], ["Quit", _on_quit]]:
+	var entries := [["Play", _on_play]]
+	if not _community_levels().is_empty():
+		entries.append(["Community", _on_community])
+	entries.append_array([["Settings", _on_settings], ["Quit", _on_quit]])
+	for entry in entries:
 		var b := Ui.chip_button(entry[0])
 		b.pressed.connect(entry[1])
 		chips.add_child(b)
@@ -40,3 +44,23 @@ func _on_settings() -> void:
 
 func _on_quit() -> void:
 	get_tree().quit()
+
+
+func _community_levels() -> Array[String]:
+	# community_NNN.tscn written by tools/sketch_server.py; NNN order == age,
+	# so reverse-sorted = newest first.
+	var found: Array[String] = []
+	var dir := DirAccess.open("res://scenes")
+	if dir == null:
+		return found
+	for f in dir.get_files():
+		if f.begins_with("community_") and f.ends_with(".tscn"):
+			found.append("res://scenes/" + f)
+	found.sort()
+	found.reverse()
+	return found
+
+
+func _on_community() -> void:
+	Game.queued_levels = _community_levels()
+	get_tree().change_scene_to_file("res://scenes/select.tscn")

@@ -9,6 +9,10 @@ var character := "knight"
 var playlist: Array[String] = []
 var level_index := 0
 
+# Community levels queued by the menu's Community chip; consumed (and cleared)
+# by the select screen's _pick().
+var queued_levels: Array[String] = []
+
 # Coins collected this run. Carries across levels, reset on death.
 var coins := 0
 
