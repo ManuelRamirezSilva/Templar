@@ -132,3 +132,19 @@ validated by the converter.
 ```bash
 python3 -m pytest tools/        # gen_levels, converter, build, vlm_spike, render_sketch
 ```
+
+## Sketch server (draw on a tablet → playable level)
+
+1. Serve the fine-tuned model with an OpenAI-compatible endpoint, e.g.
+   `swift deploy --model <checkpoint>` or `vllm serve <checkpoint>` (default
+   `http://127.0.0.1:8000/v1`).
+2. `python3 tools/sketch_server.py --vlm-model <served-model-name>`
+3. On the tablet (same Wi-Fi): open `http://<pc-ip>:8080`, draw using the
+   legend colors (black terrain, green start, red enemy, gold coin, brown
+   chest, teal save door, blue exit door/water), hit **Build level**.
+4. In the game menu, press **Community** — newest sketch level first; exit
+   doors chain to older ones.
+
+Every submission is kept as `dataset/inbox/community_NNN.png` (+ the predicted
+`.json`) — failed generations included — so real sketches accumulate as future
+training data.
