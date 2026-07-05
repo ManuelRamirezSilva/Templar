@@ -1,10 +1,14 @@
+import base64
 import json
 import os
 import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from sketch_server import extract_json, repair_spec
+from sketch_server import extract_json, repair_spec, next_name, call_vlm, sft_prompt
 
 
 SPEC = {
@@ -69,3 +73,59 @@ def test_repair_fills_and_clamps():
         assert key in out
     assert out["save_door"]["target_scene"] == ""
     assert 0 <= out["player_spawn"]["col"] < 34
+
+
+def test_next_name_first_free_slot():
+    tmp = tempfile.mkdtemp()
+    assert next_name(tmp) == "community_000"
+    open(os.path.join(tmp, "community_000.png"), "wb").close()
+    open(os.path.join(tmp, "community_001.png"), "wb").close()
+    assert next_name(tmp) == "community_002"
+
+
+def test_sft_prompt_substitutes_grid():
+    p = sft_prompt(34, 19)
+    assert "34 x 19" in p and "{W}" not in p and "{H}" not in p
+
+
+class _FakeVLM(BaseHTTPRequestHandler):
+    """Echoes a canned completion; records the request body on the class."""
+    last_request = None
+
+    def do_POST(self):
+        _FakeVLM.last_request = json.loads(
+            self.rfile.read(int(self.headers["Content-Length"])))
+        reply = _FakeVLM.reply  # set per-test
+        body = json.dumps(
+            {"choices": [{"message": {"content": reply}}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+def _start_fake_vlm(reply):
+    _FakeVLM.reply = reply
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _FakeVLM)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, "http://127.0.0.1:%d/v1" % srv.server_address[1]
+
+
+def test_call_vlm_sends_image_and_prompt():
+    srv, url = _start_fake_vlm(json.dumps(SPEC))
+    try:
+        out = call_vlm(url, "m", b"\x89PNGfake", 34, 19)
+        assert json.loads(out) == SPEC
+        msg = _FakeVLM.last_request["messages"][0]
+        assert msg["content"][0]["type"] == "image_url"
+        assert msg["content"][0]["image_url"]["url"].startswith("data:image/png;base64,")
+        assert base64.b64decode(
+            msg["content"][0]["image_url"]["url"].split(",", 1)[1]) == b"\x89PNGfake"
+        assert "34 x 19" in msg["content"][1]["text"]
+        assert _FakeVLM.last_request["temperature"] == 0
+    finally:
+        srv.shutdown()

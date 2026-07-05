@@ -101,3 +101,39 @@ def repair_spec(spec, name, w, h):
         c = c or {"col": default_col, "row": spec["player_spawn"]["row"]}
         spec[key] = {**c, "target_scene": ""}
     return spec
+
+
+def next_name(inbox=None):
+    """First free community_NNN slot, judged by inbox PNGs."""
+    inbox = inbox or INBOX
+    os.makedirs(inbox, exist_ok=True)
+    taken = {f[:-4] for f in os.listdir(inbox) if f.endswith(".png")}
+    n = 0
+    while "community_%03d" % n in taken:
+        n += 1
+    return "community_%03d" % n
+
+
+def sft_prompt(w, h):
+    # Same substitution make_sft_data uses at train time — keep in lockstep.
+    return SFT_PROMPT.replace("{W}", str(w)).replace("{H}", str(h))
+
+
+def call_vlm(vlm_url, model, png_bytes, w, h, timeout=120):
+    """OpenAI-compatible chat completion with the sketch attached (image turn
+    first, instruction second — the SFT training order). Returns reply text."""
+    body = json.dumps({
+        "model": model,
+        "temperature": 0,
+        "messages": [{"role": "user", "content": [
+            {"type": "image_url", "image_url": {"url":
+                "data:image/png;base64," + base64.b64encode(png_bytes).decode()}},
+            {"type": "text", "text": sft_prompt(w, h)},
+        ]}],
+    }).encode()
+    req = urllib.request.Request(
+        vlm_url.rstrip("/") + "/chat/completions", data=body,
+        headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        reply = json.load(resp)
+    return reply["choices"][0]["message"]["content"]
