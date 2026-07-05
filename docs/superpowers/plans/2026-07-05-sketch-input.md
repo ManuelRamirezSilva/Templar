@@ -24,7 +24,7 @@
 - Create: `tools/test_sketch_server.py`
 - Create: `tools/sketch_server.py`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `tools/test_sketch_server.py`:
 
@@ -102,12 +102,12 @@ def test_repair_fills_and_clamps():
     assert 0 <= out["player_spawn"]["col"] < 34
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python3 -m pytest tools/test_sketch_server.py -q`
 Expected: FAIL — `ModuleNotFoundError: No module named 'sketch_server'`
 
-- [ ] **Step 3: Create `tools/sketch_server.py` with the two functions**
+- [x] **Step 3: Create `tools/sketch_server.py` with the two functions**
 
 ```python
 #!/usr/bin/env python3
@@ -215,12 +215,12 @@ def repair_spec(spec, name, w, h):
     return spec
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `python3 -m pytest tools/test_sketch_server.py -q`
 Expected: 5 passed
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add tools/sketch_server.py tools/test_sketch_server.py
@@ -235,7 +235,7 @@ git commit -m "feat: sketch server JSON extraction + spec repair"
 - Modify: `tools/sketch_server.py` (append functions)
 - Modify: `tools/test_sketch_server.py` (append tests)
 
-- [ ] **Step 1: Write the failing tests** (append to `tools/test_sketch_server.py`)
+- [x] **Step 1: Write the failing tests** (append to `tools/test_sketch_server.py`)
 
 ```python
 import base64
@@ -302,12 +302,12 @@ def test_call_vlm_sends_image_and_prompt():
         srv.shutdown()
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python3 -m pytest tools/test_sketch_server.py -q`
 Expected: FAIL — `ImportError: cannot import name 'next_name'`
 
-- [ ] **Step 3: Implement** (append to `tools/sketch_server.py`)
+- [x] **Step 3: Implement** (append to `tools/sketch_server.py`)
 
 ```python
 def next_name(inbox=None):
@@ -346,12 +346,12 @@ def call_vlm(vlm_url, model, png_bytes, w, h, timeout=120):
     return reply["choices"][0]["message"]["content"]
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `python3 -m pytest tools/test_sketch_server.py -q`
 Expected: 8 passed
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add tools/sketch_server.py tools/test_sketch_server.py
@@ -366,7 +366,7 @@ git commit -m "feat: sketch server VLM client + community name allocation"
 - Modify: `tools/tscn_from_json.py` (door_nodes block, ~line 369)
 - Modify: `tools/test_sketch_server.py` (append test — lives here to keep the new behavior's test with this feature's suite)
 
-- [ ] **Step 1: Write the failing test** (append to `tools/test_sketch_server.py`)
+- [x] **Step 1: Write the failing test** (append to `tools/test_sketch_server.py`)
 
 ```python
 from tscn_from_json import build_tscn
@@ -383,12 +383,12 @@ def test_exit_door_advances_playlist_when_no_target():
     assert "next_door" not in tscn2.split('[node name="ExitDoor"')[1]
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `python3 -m pytest tools/test_sketch_server.py::test_exit_door_advances_playlist_when_no_target -q`
 Expected: FAIL — `assert "next_door = true" in exit_block`
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `tools/tscn_from_json.py`, the `door_nodes` f-string currently ends with:
 
@@ -419,12 +419,12 @@ target_scene = "{ed['target_scene']}"{ed_next}
 """
 ```
 
-- [ ] **Step 4: Run the full tools suite to verify nothing else depended on the old output**
+- [x] **Step 4: Run the full tools suite to verify nothing else depended on the old output**
 
 Run: `python3 -m pytest tools/ -q`
 Expected: all pass (existing tests don't assert on door blocks — verified by grep)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add tools/tscn_from_json.py tools/test_sketch_server.py
@@ -439,7 +439,7 @@ git commit -m "feat: generated exit doors advance the playlist when untargeted"
 - Modify: `tools/sketch_server.py` (append `PAGE`, `SketchHandler`, `main`)
 - Modify: `tools/test_sketch_server.py` (append end-to-end test)
 
-- [ ] **Step 1: Write the failing end-to-end test** (append to `tools/test_sketch_server.py`)
+- [x] **Step 1: Write the failing end-to-end test** (append to `tools/test_sketch_server.py`)
 
 ```python
 import io
@@ -528,12 +528,12 @@ def test_post_not_png_is_400():
 
 Also add `import argparse` to the test file's imports.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python3 -m pytest tools/test_sketch_server.py -q`
 Expected: FAIL — `ImportError: cannot import name 'SketchHandler'`
 
-- [ ] **Step 3: Implement** (append to `tools/sketch_server.py`)
+- [x] **Step 3: Implement** (append to `tools/sketch_server.py`)
 
 ```python
 # The drawing page. Canvas is fixed at 1024x576 — render_sketch.DEFAULT_SIZE —
@@ -703,12 +703,12 @@ if __name__ == "__main__":
 Note: `do_POST` reads module globals `INBOX`/`SCENES` at call time, which is
 what lets the test redirect them.
 
-- [ ] **Step 4: Run the full suite**
+- [x] **Step 4: Run the full suite**
 
 Run: `python3 -m pytest tools/test_sketch_server.py -q`
 Expected: 13 passed
 
-- [ ] **Step 5: Smoke-test the page by hand**
+- [x] **Step 5: Smoke-test the page by hand**
 
 ```bash
 python3 tools/sketch_server.py --vlm-model dummy --port 8080 &
@@ -717,7 +717,7 @@ kill %1
 ```
 Expected: page renders, drawing works, "Build level" shows `failed: URLError: ...` in the status line.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add tools/sketch_server.py tools/test_sketch_server.py
@@ -733,7 +733,7 @@ git commit -m "feat: sketch server HTTP handler + tablet drawing page"
 - Modify: `scripts/menu.gd` (`_ready` chip list + two new funcs)
 - Modify: `scripts/select.gd` (`_pick`)
 
-- [ ] **Step 1: `game.gd` — add the queue var**
+- [x] **Step 1: `game.gd` — add the queue var**
 
 After the `var level_index := 0` line:
 
@@ -743,7 +743,7 @@ After the `var level_index := 0` line:
 var queued_levels: Array[String] = []
 ```
 
-- [ ] **Step 2: `menu.gd` — Community chip**
+- [x] **Step 2: `menu.gd` — Community chip**
 
 Replace the chip-building loop in `_ready()`:
 
@@ -784,7 +784,7 @@ func _on_community() -> void:
 	get_tree().change_scene_to_file("res://scenes/select.tscn")
 ```
 
-- [ ] **Step 3: `select.gd` — start the queue if present**
+- [x] **Step 3: `select.gd` — start the queue if present**
 
 Replace `_pick`:
 
@@ -806,7 +806,7 @@ func _pick(id: String) -> void:
 	Game.start(levels)
 ```
 
-- [ ] **Step 4: Manual verification in Godot**
+- [x] **Step 4: Manual verification in Godot**
 
 1. Copy any dataset level in as a fake community level:
    `cp scenes/level000.tscn scenes/community_000.tscn` (temporary).
@@ -818,7 +818,7 @@ func _pick(id: String) -> void:
 4. `rm scenes/community_000.tscn` afterwards (and the `.uid` Godot may create,
    if any).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add scripts/game.gd scripts/menu.gd scripts/select.gd
@@ -832,7 +832,7 @@ git commit -m "feat: Community menu chip queues sketch levels as a playlist"
 **Files:**
 - Modify: `tools/README.md` (append section)
 
-- [ ] **Step 1: Append usage to `tools/README.md`**
+- [x] **Step 1: Append usage to `tools/README.md`**
 
 ```markdown
 ## Sketch server (draw on a tablet → playable level)
@@ -852,12 +852,12 @@ Every submission is kept as `dataset/inbox/community_NNN.png` (+ the predicted
 training data.
 ```
 
-- [ ] **Step 2: Run the whole tools suite one last time**
+- [x] **Step 2: Run the whole tools suite one last time**
 
 Run: `python3 -m pytest tools/ -q`
 Expected: all pass
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add tools/README.md

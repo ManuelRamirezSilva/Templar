@@ -54,6 +54,28 @@ See [`tools/README.md`](tools/README.md) for the pipeline and
 [`docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md`](docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md)
 for results.
 
+## Sketch → level, live (tablet input)
+
+The authoring loop is wired end to end: draw a level on a tablet (or any
+browser), and it becomes playable in the running game.
+
+```bash
+# 1. serve the fine-tuned Qwen2.5-VL (any OpenAI-compatible endpoint)
+swift deploy --model <checkpoint>            # or: vllm serve <checkpoint>
+# 2. start the sketch server
+python3 tools/sketch_server.py --vlm-model <served-model-name>
+# 3. on the tablet (same Wi-Fi): open http://<pc-ip>:8080 and draw
+```
+
+`tools/sketch_server.py` serves a stylus-friendly canvas page (S Pen palm
+rejection, legend-colored palette matching the training sketches). Submitting
+saves the PNG to `dataset/inbox/`, queries the VLM with the same `SFT_PROMPT`
+the model was trained on, repairs the predicted JSON, and writes
+`scenes/community_NNN.tscn`. A **Community** chip appears on the game's main
+menu whenever such levels exist — newest first, exit doors chaining to older
+ones. Every submitted sketch is kept (failures included) as future training
+data. Design: [`docs/superpowers/specs/2026-07-05-sketch-input-design.md`](docs/superpowers/specs/2026-07-05-sketch-input-design.md).
+
 ## Project layout
 
 ```

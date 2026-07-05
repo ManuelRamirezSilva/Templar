@@ -1,7 +1,10 @@
 # Sketch Input: Tablet → VLM → Playable Level — Design
 
 **Date:** 2026-07-05
-**Status:** Approved
+**Status:** Implemented 2026-07-05 (commits `8409e05`…`5e5ac78`; plan:
+[`../plans/2026-07-05-sketch-input.md`](../plans/2026-07-05-sketch-input.md)).
+All tools tests pass (79). Outstanding manual checks: S Pen feel on the actual
+Tab S10, and one in-game click-through with a real model-generated level.
 **Scope:** New `tools/sketch_server.py` + small menu/select edits. No changes
 to the dataset pipeline or the trained model.
 
