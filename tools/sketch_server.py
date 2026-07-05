@@ -137,3 +137,167 @@ def call_vlm(vlm_url, model, png_bytes, w, h, timeout=120):
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         reply = json.load(resp)
     return reply["choices"][0]["message"]["content"]
+
+
+# The drawing page. Canvas is fixed at 1024x576 — render_sketch.DEFAULT_SIZE —
+# so submissions match the training distribution; CSS scales it to the screen.
+PAGE = r"""<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Templar sketch</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #222; font-family: sans-serif;
+               touch-action: none; overscroll-behavior: none; }
+  #bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+         padding: 8px; background: #333; }
+  #bar button { min-height: 40px; font-size: 15px; }
+  .swatch { width: 40px; height: 40px; border: 2px solid #333; border-radius: 6px; }
+  .swatch.active { border-color: #fff; }
+  #wrap { display: flex; justify-content: center; padding: 8px; }
+  canvas { background: #fff; max-width: 100%; height: auto; border-radius: 4px;
+           touch-action: none; }
+  #status { color: #ddd; margin-left: auto; padding: 0 6px; }
+</style></head>
+<body>
+<div id="bar">
+  <button id="pen">Pen</button>
+  <button id="eraser">Eraser</button>
+  <input id="width" type="range" min="2" max="24" value="5">
+  <button id="undo">Undo</button>
+  <button id="clear">Clear</button>
+  <button id="build">Build level</button>
+  <span id="status"></span>
+</div>
+<div id="wrap"><canvas id="c" width="1024" height="576"></canvas></div>
+<script>
+// Colors carry semantics for the VLM (see render_sketch.py legend).
+const LEGEND = { "terrain": "#111111", "start": "#1a9c26", "enemy": "#d21f1f",
+  "coin": "#d4a017", "chest": "#7a4a12", "save door": "#0f8f8f",
+  "exit door / water": "#1f4fd2" };
+const c = document.getElementById("c"), ctx = c.getContext("2d");
+ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+ctx.lineCap = ctx.lineJoin = "round";
+let color = "#111111", erasing = false, drawing = false, sawPen = false;
+const undoStack = [];
+const bar = document.getElementById("bar");
+const status = document.getElementById("status");
+for (const [name, col] of Object.entries(LEGEND)) {
+  const b = document.createElement("button");
+  b.className = "swatch"; b.style.background = col; b.title = name;
+  b.onclick = () => { color = col; erasing = false; mark(b); };
+  bar.insertBefore(b, document.getElementById("undo"));
+}
+function mark(active) {
+  for (const s of bar.querySelectorAll(".swatch"))
+    s.classList.toggle("active", s === active);
+}
+mark(bar.querySelector(".swatch"));
+function pos(e) {
+  const r = c.getBoundingClientRect();
+  return [(e.clientX - r.left) * c.width / r.width,
+          (e.clientY - r.top) * c.height / r.height];
+}
+c.addEventListener("pointerdown", e => {
+  if (e.pointerType === "pen") sawPen = true;
+  if (e.pointerType === "touch" && sawPen) return;   // palm rejection
+  undoStack.push(ctx.getImageData(0, 0, c.width, c.height));
+  if (undoStack.length > 20) undoStack.shift();
+  drawing = true;
+  ctx.strokeStyle = erasing ? "#fff" : color;
+  ctx.lineWidth = document.getElementById("width").value * (erasing ? 4 : 1);
+  ctx.beginPath();
+  ctx.moveTo(...pos(e));
+  e.preventDefault();
+});
+c.addEventListener("pointermove", e => {
+  if (!drawing) return;
+  ctx.lineTo(...pos(e));
+  ctx.stroke();
+  e.preventDefault();
+});
+window.addEventListener("pointerup", () => drawing = false);
+document.getElementById("pen").onclick = () => erasing = false;
+document.getElementById("eraser").onclick = () => erasing = true;
+document.getElementById("undo").onclick = () => {
+  const img = undoStack.pop();
+  if (img) ctx.putImageData(img, 0, 0);
+};
+document.getElementById("clear").onclick = () => {
+  undoStack.push(ctx.getImageData(0, 0, c.width, c.height));
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+};
+document.getElementById("build").onclick = () => {
+  status.textContent = "building…";
+  c.toBlob(async blob => {
+    try {
+      const resp = await fetch("/sketch", { method: "POST", body: blob });
+      const out = await resp.json();
+      status.textContent = out.ok
+        ? "ready: " + out.name + " — open the game's Community menu"
+        : "failed: " + out.error;
+    } catch (err) { status.textContent = "failed: " + err; }
+  }, "image/png");
+};
+</script>
+</body></html>"""
+
+
+class SketchHandler(BaseHTTPRequestHandler):
+    cfg = None  # argparse.Namespace(vlm_url, vlm_model, w, h) — set by main()
+
+    def _send(self, code, body, ctype="application/json"):
+        data = body.encode() if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path != "/":
+            return self._send(404, '{"error": "not found"}')
+        self._send(200, PAGE, "text/html; charset=utf-8")
+
+    def do_POST(self):
+        if self.path != "/sketch":
+            return self._send(404, '{"error": "not found"}')
+        png = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if not png.startswith(b"\x89PNG"):
+            return self._send(400, json.dumps({"ok": False, "error": "not a PNG"}))
+        # ponytail: single-user LAN demo — no lock around next_name; add one if
+        # two people ever draw at once.
+        name = next_name()
+        with open(os.path.join(INBOX, name + ".png"), "wb") as f:
+            f.write(png)   # kept even if the VLM fails: free dataset growth
+        try:
+            reply = call_vlm(self.cfg.vlm_url, self.cfg.vlm_model, png,
+                             self.cfg.w, self.cfg.h)
+            spec = repair_spec(extract_json(reply), name, self.cfg.w, self.cfg.h)
+            with open(os.path.join(INBOX, name + ".json"), "w") as f:
+                json.dump(spec, f, indent=1)
+            with open(os.path.join(SCENES, name + ".tscn"), "w") as f:
+                f.write(build_tscn(spec))
+        except Exception as e:  # surfaced to the tablet, server keeps running
+            return self._send(200, json.dumps(
+                {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}))
+        self._send(200, json.dumps({"ok": True, "name": name}))
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--vlm-url", default="http://127.0.0.1:8000/v1")
+    ap.add_argument("--vlm-model", required=True)
+    ap.add_argument("--w", type=int, default=34)
+    ap.add_argument("--h", type=int, default=19)
+    SketchHandler.cfg = ap.parse_args()
+    srv = ThreadingHTTPServer(("0.0.0.0", SketchHandler.cfg.port), SketchHandler)
+    print("sketch server: open http://<this-machine-ip>:%d on the tablet"
+          % SketchHandler.cfg.port)
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

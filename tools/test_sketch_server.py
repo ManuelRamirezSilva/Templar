@@ -1,10 +1,15 @@
+import argparse
 import base64
+import io
 import json
 import os
 import sys
 import tempfile
 import threading
+import urllib.request as _rq
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -141,3 +146,80 @@ def test_exit_door_advances_playlist_when_no_target():
     spec2["exit_door"]["target_scene"] = "res://scenes/level002.tscn"
     tscn2 = build_tscn(spec2)
     assert "next_door" not in tscn2.split('[node name="ExitDoor"')[1]
+
+
+def _start_sketch_server(vlm_url, tmp):
+    import sketch_server
+    from sketch_server import SketchHandler
+    sketch_server.INBOX = os.path.join(tmp, "inbox")
+    sketch_server.SCENES = os.path.join(tmp, "scenes")
+    os.makedirs(sketch_server.SCENES)
+    SketchHandler.cfg = argparse.Namespace(
+        vlm_url=vlm_url, vlm_model="m", w=34, h=19)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), SketchHandler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, "http://127.0.0.1:%d" % srv.server_address[1]
+
+
+def _tiny_png():
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "white").save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_get_serves_drawing_page():
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tempfile.mkdtemp())
+    try:
+        page = _rq.urlopen(url + "/").read().decode()
+        for needle in ("<canvas", 'width="1024"', 'height="576"',
+                       "pointerdown", "/sketch", "Build level"):
+            assert needle in page
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_post_sketch_end_to_end():
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm(
+        "```json\n" + json.dumps(SPEC) + "\n```")   # fenced, like real models
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        png = _tiny_png()
+        out = json.loads(_rq.urlopen(
+            _rq.Request(url + "/sketch", data=png, method="POST")).read())
+        assert out == {"ok": True, "name": "community_000"}
+        assert open(os.path.join(tmp, "inbox", "community_000.png"), "rb").read() == png
+        saved = json.load(open(os.path.join(tmp, "inbox", "community_000.json")))
+        assert saved["name"] == "community_000"
+        tscn = open(os.path.join(tmp, "scenes", "community_000.tscn")).read()
+        assert tscn.startswith("[gd_scene") and "next_door = true" in tscn
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_post_sketch_vlm_garbage_reports_error_but_keeps_png():
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm("I cannot help with that.")
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        out = json.loads(_rq.urlopen(
+            _rq.Request(url + "/sketch", data=_tiny_png(), method="POST")).read())
+        assert out["ok"] is False and "error" in out
+        assert os.path.exists(os.path.join(tmp, "inbox", "community_000.png"))
+        assert not os.path.exists(os.path.join(tmp, "scenes", "community_000.tscn"))
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_post_not_png_is_400():
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tempfile.mkdtemp())
+    try:
+        try:
+            _rq.urlopen(_rq.Request(url + "/sketch", data=b"hello", method="POST"))
+            assert False, "should 400"
+        except _rq.HTTPError as e:
+            assert e.code == 400
+    finally:
+        srv.shutdown(); vlm.shutdown()
