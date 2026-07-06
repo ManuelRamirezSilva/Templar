@@ -71,7 +71,10 @@ python3 tools/sketch_server.py --vlm-model <served-model-name>
 rejection, legend-colored palette matching the training sketches). Submitting
 saves the PNG to `dataset/inbox/`, queries the VLM with the same `SFT_PROMPT`
 the model was trained on, repairs the predicted JSON, and writes
-`scenes/community_NNN.tscn`. A **Community** chip appears on the game's main
+`scenes/community_NNN.tscn`. A biome dropdown on the page picks the level's
+art set — **GrassLand, Desert, SnowLand, Dungeon, Cave, Factory or
+Stronghold** (`BIOMES` in `tools/tscn_from_json.py`); the pick is applied
+after the VLM, so one model serves every biome. A **Community** chip appears on the game's main
 menu whenever such levels exist — newest first, exit doors chaining to older
 ones. Every submitted sketch is kept (failures included) as future training
 data. Design: [`docs/superpowers/specs/2026-07-05-sketch-input-design.md`](docs/superpowers/specs/2026-07-05-sketch-input-design.md).

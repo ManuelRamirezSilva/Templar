@@ -25,6 +25,9 @@ Spec format (JSON):
 """
 import base64, json, re, struct, sys, pathlib
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from tscn_from_json import blob47 as _blob47_shared
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 # 1 terrain tile = 16px art * 3x layer scale = 48px world.
@@ -32,56 +35,10 @@ TILE_PX = 48
 HEADER = b"\x00\x00"          # TileMapLayer.tile_map_data format header
 CELL = struct.Struct("<hhHHHH")  # x, y, source_id, atlas_x, atlas_y, alternative
 
-# --- Full 47-tile "blob" autotiling, atlas coords from tileset_47_structure.md ---
-# A corner only "connects" when both its edges AND its diagonal are solid; otherwise
-# the cell shows an inner-corner notch there. That's what makes wall-floor junctures
-# render correctly instead of as flat centre filler.
-
-# Fully-surrounded cell: tile by which inner corners are MISSING.
-_INNER = {
-    frozenset(): (1, 1),
-    frozenset({"NW"}): (4, 0), frozenset({"NE"}): (5, 0),
-    frozenset({"SW"}): (4, 1), frozenset({"SE"}): (5, 1),
-    frozenset({"NW", "NE"}): (6, 0), frozenset({"NW", "SW"}): (7, 0),
-    frozenset({"NE", "SE"}): (8, 0), frozenset({"SW", "SE"}): (9, 0),
-    frozenset({"NW", "SE"}): (10, 0), frozenset({"NE", "SW"}): (11, 0),
-    frozenset({"NW", "NE", "SW"}): (6, 1), frozenset({"NW", "NE", "SE"}): (7, 1),
-    frozenset({"NW", "SW", "SE"}): (8, 1), frozenset({"NE", "SW", "SE"}): (9, 1),
-    frozenset({"NW", "NE", "SW", "SE"}): (10, 1),
-}
-
-
-def _blob47(n, e, s, w, nw, ne, sw, se):
-    # a corner "connects" only with both its edges and its diagonal
-    cnw, cne = n and w and nw, n and e and ne
-    csw, cse = s and w and sw, s and e and se
-    opens = 4 - (n + e + s + w)
-    if opens == 4:
-        return (3, 3)                                       # isolated
-    if opens == 3:                                          # one solid side -> stub
-        return (3, 0) if s else (3, 2) if n else (0, 3) if e else (2, 3)
-    if opens == 2:
-        if n and s:
-            return (3, 1)                                   # vertical pillar middle
-        if e and w:
-            return (1, 3)                                   # horizontal bar middle
-        if s and e:
-            return (0, 0) if cse else (7, 3)                # top-left outer corner
-        if s and w:
-            return (2, 0) if csw else (8, 3)                # top-right outer corner
-        if n and e:
-            return (0, 2) if cne else (9, 3)                # bottom-left outer corner
-        return (2, 2) if cnw else (10, 3)                   # n,w -> bottom-right corner
-    if opens == 1:
-        if not n:                                           # top edge: far corners SW,SE
-            return ((1, 0) if csw and cse else (5, 2) if csw else (4, 2) if cse else (11, 2))
-        if not s:                                           # bottom edge: far corners NW,NE
-            return ((1, 2) if cnw and cne else (7, 2) if cnw else (6, 2) if cne else (4, 3))
-        if not e:                                           # right edge: far corners NW,SW
-            return ((2, 1) if cnw and csw else (10, 2) if cnw else (9, 2) if csw else (6, 3))
-        return ((0, 1) if cne and cse else (11, 1) if cne else (8, 2) if cse else (5, 3))  # left edge
-    miss = {c for c, ok in (("NW", cnw), ("NE", cne), ("SW", csw), ("SE", cse)) if not ok}
-    return _INNER[frozenset(miss)]
+# --- Full 47-tile "blob" autotiling ------------------------------------------
+# Canonical mapping lives in tscn_from_json._BLOB47 (decoded from the asset
+# pack's 47Tiles_Structure_Guide) — one source of truth for both builders.
+_blob47 = _blob47_shared
 
 # Prop type -> texture resource. Lifted from scenes/level.tscn.
 PROPS = "Tree ChoppedTree LoneTrunk Bush Flower_1 Flower_2 Flower_3 Stone_1 " \

@@ -9,7 +9,8 @@ Output is written to scenes/<name>.tscn (name comes from the JSON).
 JSON spec keys
 --------------
 name            str        scene file stem (output: scenes/<name>.tscn)
-biome           str        must be "GrassLand" (only biome supported)
+biome           str        one of BIOMES: GrassLand (default), Desert, SnowLand,
+                           Dungeon. Picks terrain/prop/door art + background scene.
 width_tiles     int        level width in tiles
 height_tiles    int        level height in tiles
 waterline_row   int        row where water starts (lethal bottom)
@@ -37,8 +38,10 @@ bg_walls        DEPRECATED / IGNORED.
       accepted (for backward compatibility) but has no effect.
 
 props           list of {type, col, row}
-      Supported types: tree, chopped, trunk, bush, flower1, flower2, flower3,
-      stone1, stone3, tall1, tall2, grassup
+      Supported types are per biome (keys of BIOMES[biome]["props"]), e.g.
+      GrassLand: tree, chopped, trunk, bush, flower1..3, stone1, stone3,
+      tall1, tall2, grassup. Shared aliases (tree, bush, stone1, ...) map to
+      biome-appropriate art where it exists.
 enemies         list of {col, row}
 save_door       {col, row, target_scene}
 exit_door       {col, row, target_scene}
@@ -46,15 +49,21 @@ exit_door       {col, row, target_scene}
 
 import json
 import os
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tools.decode_tilemap import encode_tilemap
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _png_height(res_path: str) -> int:
+    """Pixel height of a res:// PNG, read straight from the IHDR header."""
+    with open(os.path.join(ROOT, res_path[len("res://"):]), "rb") as f:
+        return struct.unpack(">II", f.read(24)[16:])[1]
+
 # ── Atlas tile constants (source 0, 47Tiles) ─────────────────────────────────
-_TL = (0, 0); _TE = (1, 0); _TR = (2, 0)
-_LE = (0, 1); _CS = (1, 1); _RE = (2, 1)
-_BL = (0, 2); _BE = (1, 2); _BR = (2, 2)
 _BAR_L = (0, 3); _BAR_M = (1, 3); _BAR_R = (2, 3)
 
 # ExtraTiles (source 1) — floating platform + wood bridge (deck only).
@@ -63,97 +72,206 @@ _BAR_L = (0, 3); _BAR_M = (1, 3); _BAR_R = (2, 3)
 _FP_L = (2, 0); _FP_M = (3, 0); _FP_R = (4, 0)
 _BR_L = (0, 4); _BR_M = (2, 4); _BR_R = (3, 4)   # wood bridge left / mid(no support) / right
 
-# ── Prop asset paths ──────────────────────────────────────────────────────────
-_PROP_PATHS = {
-    "tree":    "res://assets/environment/GrassLand/Props/GrassLand_Tree.png",
-    "chopped": "res://assets/environment/GrassLand/Props/GrassLand_ChoppedTree.png",
-    "trunk":   "res://assets/environment/GrassLand/Props/GrassLand_LoneTrunk.png",
-    "bush":    "res://assets/environment/GrassLand/Props/GrassLand_Bush.png",
-    "flower1": "res://assets/environment/GrassLand/Props/GrassLand_Flower_1.png",
-    "flower2": "res://assets/environment/GrassLand/Props/GrassLand_Flower_2.png",
-    "flower3": "res://assets/environment/GrassLand/Props/GrassLand_Flower_3.png",
-    "stone1":  "res://assets/environment/GrassLand/Props/GrassLand_Stone_1.png",
-    "stone3":  "res://assets/environment/GrassLand/Props/GrassLand_Stone_3.png",
-    "tall1":   "res://assets/environment/GrassLand/Props/GrassLand_TallGrass_1.png",
-    "tall2":   "res://assets/environment/GrassLand/Props/GrassLand_TallGrass_2.png",
-    "grassup": "res://assets/environment/GrassLand/Props/GrassLand_GrassUp.png",
+# ── Biome configs ─────────────────────────────────────────────────────────────
+# Every biome pack shares the canonical 12x4 47-tile blob sheet and the same
+# floating-platform coords (2,0)-(4,0) on its ExtraTiles sheet, so the autotiler
+# and platform tiles work unchanged. Only GrassLand's sheet has wood-bridge
+# tiles (row 4); biomes without them render `bridge` shapes as platforms.
+_ENV = "res://assets/environment"
+
+
+def _props(biome, names):
+    """{spec alias: prop file stem} -> {alias: res:// texture path}."""
+    return {alias: f"{_ENV}/{biome}/Props/{biome}_{stem}.png"
+            for alias, stem in names.items()}
+
+
+BIOMES = {
+    "GrassLand": {
+        "tiles47":    f"{_ENV}/GrassLand/Terrain/Grassland_Terrain_47Tiles.png",
+        "extra":      f"{_ENV}/GrassLand/Terrain/Grassland_Terrain_ExtraTiles.png",
+        "background": "res://scenes/background.tscn",
+        "save_door":  f"{_ENV}/GrassLand/Props/GrassLand_Entry_1.png",
+        "exit_door":  f"{_ENV}/GrassLand/Props/GrassLand_Entry_2.png",
+        "bridge_tiles": True,
+        "enemy_kinds": ["slime"],
+        "props": _props("GrassLand", {
+            "tree": "Tree", "chopped": "ChoppedTree", "trunk": "LoneTrunk",
+            "bush": "Bush", "flower1": "Flower_1", "flower2": "Flower_2",
+            "flower3": "Flower_3", "stone1": "Stone_1", "stone3": "Stone_3",
+            "tall1": "TallGrass_1", "tall2": "TallGrass_2", "grassup": "GrassUp"}),
+    },
+    "Desert": {
+        "tiles47":    f"{_ENV}/Desert/Terrain/Desert_Terrain_47Tiles.png",
+        "extra":      f"{_ENV}/Desert/Terrain/Desert_Terrain_ExtraTiles.png",
+        "background": "res://scenes/background_desert.tscn",
+        "save_door":  f"{_ENV}/Desert/Props/Desert_Entry_1.png",
+        "exit_door":  f"{_ENV}/Desert/Props/Desert_Entry_2.png",
+        "bridge_tiles": False,
+        "enemy_kinds": ["orc", "skeleton", "skeleton_archer"],
+        "props": _props("Desert", {
+            "tree": "Tree", "cactus1": "Cactus_1", "cactus2": "Cactus_2",
+            "cactus3": "Cactus_3", "bush": "DryBush_1", "bush2": "DryBush_2",
+            "stone1": "Rock_1", "stone3": "Rock_2", "skull": "AnimalSkull",
+            "bones": "AnimalBones", "sand": "Sand"}),
+    },
+    "SnowLand": {
+        "tiles47":    f"{_ENV}/SnowLand/Terrain/SnowLand_Terrain_47Tiles.png",
+        "extra":      f"{_ENV}/SnowLand/Terrain/SnowLand_Terrain_ExtraTiles.png",
+        "background": "res://scenes/background_snowland.tscn",
+        # only one door asset in the pack — save and exit share it
+        "save_door":  f"{_ENV}/SnowLand/Props/SnowLand_Door.png",
+        "exit_door":  f"{_ENV}/SnowLand/Props/SnowLand_Door.png",
+        "bridge_tiles": False,
+        "enemy_kinds": ["werewolf", "werebear", "skeleton"],
+        "props": _props("SnowLand", {
+            "tree": "Tree", "trunk": "Trunk", "bush": "Bush_1", "bush2": "Bush_2",
+            "flower1": "Flower", "stone1": "Stone_1", "stone3": "Stone_2",
+            "snowpile1": "SnowPile_1", "snowpile2": "SnowPile_2",
+            "snowman": "Snowman_1", "icepick": "IcePick_1"}),
+    },
+    "Dungeon": {
+        "tiles47":    f"{_ENV}/Dungeon/Terrain/Dungeon_Terrain_47Tiles.png",
+        "extra":      f"{_ENV}/Dungeon/Terrain/Dungeon_Terrain_ExtraTiles.png",
+        "background": "res://scenes/background_dungeon.tscn",
+        "save_door":  f"{_ENV}/Dungeon/Props/Dungeon_Door1.png",
+        "exit_door":  f"{_ENV}/Dungeon/Props/Dungeon_Door2.png",
+        "bridge_tiles": False,
+        "enemy_kinds": ["skeleton", "greatsword_skeleton", "armored_skeleton", "skeleton_archer"],
+        "props": _props("Dungeon", {
+            "coffin1": "Coffin1", "coffin2": "Coffin2", "jar1": "Jar1",
+            "jar2": "Jar2", "skull": "Skull", "bone": "Bone",
+            "ribcage": "RibCage", "debris1": "Debris1", "debris2": "Debris2",
+            "web1": "SpiderWeb1", "web2": "SpiderWeb2", "sword": "OldSword1"}),
+    },
+    "Cave": {
+        "tiles47":    f"{_ENV}/Cave/Terrain/Cave_Terrain_47Tiles.png",
+        "extra":      f"{_ENV}/Cave/Terrain/Cave_Terrain_ExtraTiles.png",
+        "background": "res://scenes/background_cave.tscn",
+        # no door art in the pack — GrassLand's Entry art is generic dark
+        # cave-opening rock, save = dark hole, exit = glowing opening
+        "save_door":  f"{_ENV}/GrassLand/Props/GrassLand_Entry_1.png",
+        "exit_door":  f"{_ENV}/GrassLand/Props/GrassLand_Entry_3.png",
+        "bridge_tiles": True,  # lantern-deck bridge at the same coords as GrassLand
+        "enemy_kinds": ["slime", "skeleton", "skeleton_archer"],
+        "props": _props("Cave", {
+            "stone1": "StoneMound_Small", "stone3": "StoneMound_Big",
+            "mound_l": "StoneMound_Left", "mound_r": "StoneMound_Right",
+            "jewel1": "JewelFloor_Small", "jewel2": "JewelFloor_Big",
+            "stalactite1": "Stalactite_Left", "stalactite2": "Stalactite_Right",
+            "stalactites": "Stalactites", "pickaxe": "BrokenPickaxe",
+            "bones": "ExplorerBones", "bag": "LostBag_Red",
+            "helmet": "LostHelmet_Red"}),
+    },
+    "Factory": {
+        "tiles47":    f"{_ENV}/Factory/Terrain/Factory_Terrain_47Tiles.png",
+        "extra":      f"{_ENV}/Factory/Terrain/Factory_Terrain_ExtraTiles.png",
+        "background": "res://scenes/background_factory.tscn",
+        # no door art in the pack — Dungeon's metal grate/gate art fits
+        "save_door":  f"{_ENV}/Dungeon/Props/Dungeon_Grid1.png",
+        "exit_door":  f"{_ENV}/Dungeon/Props/Dungeon_BigDoor.png",
+        "bridge_tiles": False,
+        "enemy_kinds": ["orc", "elite_orc", "armored_orc"],
+        "props": _props("Factory", {
+            # piece names encode their open ends, e.g. DownRight connects
+            # down + right — a floor run is pipe_dr, pipe_h..., pipe_dl
+            "pipe_h": "BigPipe_StraightHorizontal",
+            "pipe_v": "BigPipe_StraightVertical",
+            "pipe_ur": "BigPipe_UpRight", "pipe_ul": "BigPipe_UpLeft",
+            "pipe_dr": "BigPipe_DownRight", "pipe_dl": "BigPipe_DownLeft",
+            "valve": "BigPipe_ValveHorizontal",
+            "tee_up": "BigPipe_3wayUp",
+            "cap_down": "BigPipe_StopDown", "cap_left": "BigPipe_StopLeft",
+            "cap_right": "BigPipe_StopRight",
+            "spipe_h": "SmallPipe_StraightHorizontal",
+            "spipe_v": "SmallPipe_StraightVertical",
+            "handle": "Handle_Mid"}),
+    },
+    "Stronghold": {
+        "tiles47":    f"{_ENV}/Stronghold/Terrain/Stronghold_Terrain_47Tiles.png",
+        "extra":      f"{_ENV}/Stronghold/Terrain/Stronghold_Terrain_ExtraTiles.png",
+        "background": "res://scenes/background_stronghold.tscn",
+        "save_door":  f"{_ENV}/Stronghold/Props/Stronghold_Door.png",
+        "exit_door":  f"{_ENV}/Stronghold/Props/Stronghold_BigDoor.png",
+        "bridge_tiles": False,
+        "enemy_kinds": ["elite_orc", "armored_orc", "orc_rider"],
+        "props": _props("Stronghold", {
+            "barrel": "Barrel", "chair": "Chair", "table_l": "Table_Left",
+            "table": "Table_Mid", "table_r": "Table_Right",
+            "shield1": "Shield1", "shield2": "Shield2", "sword": "Sword1",
+            "armor": "Armor", "jar": "WaterJar", "cross": "Cross",
+            "flag": "SignFlag", "rack": "SpearRack"}),
+    },
 }
 
-# Props whose feet should rest on the floor rather than being tile-centred.
-# Value is source-pixel height; position_y = (row+1)*48 - (height*3)//2
-_TALL_PROPS = {"tree": 80}
-
-# Collectible items (incentives) — rendered tile-centred above their platform.
-_ITEM_PATHS = {
-    "coin":  "res://assets/items/coin.png",
-    "chest": "res://assets/items/chest.png",
+# Collectible items (incentives) — live scenes: coins are touch pickups
+# (coin.gd bumps Game.coins), chests open into ability picks (chest.gd).
+_ITEM_SCENES = {
+    "coin":  "res://scenes/coin.tscn",
+    "chest": "res://scenes/chest.tscn",
 }
+
+
+# Canonical 47-blob mapping, decoded from the pack's own structure guide
+# (assets/environment/47Tiles_Structure_Guide.png: white lining = exposed side,
+# white dot = open diagonal). Shared by every biome sheet. Keyed by
+# (solid sides, missing diagonals); a diagonal only counts when both its
+# adjacent sides are solid.
+def _bk(sides, miss=""):
+    return (frozenset(sides.split()), frozenset(miss.split()))
+
+
+_BLOB47 = {
+    _bk(""): (3, 3),                                              # isolated
+    _bk("S"): (3, 0), _bk("N"): (3, 2),                           # pillar caps
+    _bk("E"): (0, 3), _bk("W"): (2, 3),                           # bar ends
+    _bk("N S"): (3, 1), _bk("E W"): (1, 3),                       # pillar/bar mid
+    # outer corners: diagonal present / missing
+    _bk("S E"): (0, 0), _bk("S E", "SE"): (4, 0),                 # top-left
+    _bk("S W"): (2, 0), _bk("S W", "SW"): (7, 0),                 # top-right
+    _bk("N E"): (0, 2), _bk("N E", "NE"): (4, 3),                 # bottom-left
+    _bk("N W"): (2, 2), _bk("N W", "NW"): (7, 3),                 # bottom-right
+    # edges: full / one far diagonal missing / both missing
+    _bk("W E S"): (1, 0), _bk("W E S", "SW"): (5, 0),             # top edge
+    _bk("W E S", "SE"): (6, 0), _bk("W E S", "SW SE"): (9, 0),
+    _bk("W E N"): (1, 2), _bk("W E N", "NW"): (5, 3),             # bottom edge
+    _bk("W E N", "NE"): (6, 3), _bk("W E N", "NW NE"): (9, 2),
+    _bk("N S E"): (0, 1), _bk("N S E", "NE"): (4, 1),             # left edge
+    _bk("N S E", "SE"): (4, 2), _bk("N S E", "NE SE"): (8, 1),
+    _bk("N S W"): (2, 1), _bk("N S W", "NW"): (7, 1),             # right edge
+    _bk("N S W", "SW"): (7, 2), _bk("N S W", "NW SW"): (10, 1),
+    # interior: by which diagonals are missing
+    _bk("N E S W"): (1, 1),
+    _bk("N E S W", "NW"): (5, 1), _bk("N E S W", "NE"): (6, 1),
+    _bk("N E S W", "SW"): (5, 2), _bk("N E S W", "SE"): (6, 2),
+    _bk("N E S W", "NW NE"): (11, 1), _bk("N E S W", "SW SE"): (11, 0),
+    _bk("N E S W", "NE SE"): (8, 3), _bk("N E S W", "NW SW"): (9, 3),
+    _bk("N E S W", "NW SE"): (11, 2), _bk("N E S W", "NE SW"): (10, 3),
+    _bk("N E S W", "NE SW SE"): (8, 0), _bk("N E S W", "NW SW SE"): (10, 0),
+    _bk("N E S W", "NW NE SE"): (8, 2), _bk("N E S W", "NW NE SW"): (10, 2),
+    _bk("N E S W", "NW NE SW SE"): (9, 1),
+}
+assert len(_BLOB47) == 47
+
+_DIAGS = {"NW": (-1, -1), "NE": (1, -1), "SW": (-1, 1), "SE": (1, 1)}
+
+
+def blob47(n, e, s, w, nw, ne, sw, se):
+    """47-blob tile pick from 8 neighbour solidity flags."""
+    sides = frozenset(d for d, v in (("N", n), ("E", e), ("S", s), ("W", w)) if v)
+    miss = frozenset(d for d, v in (("NW", nw), ("NE", ne), ("SW", sw), ("SE", se))
+                     if d[0] in sides and d[1] in sides and not v)
+    return _BLOB47[(sides, miss)]
 
 
 def _blob_tile(c, r, solid):
-    """Full 47-tile blob autotile pick from 8 neighbours (per
-    docs/environment/tileset_47_structure.md), so masses tile with correct edges,
-    outer corners AND inner (concave) corners — e.g. where a descending wall meets
-    an adjacent floor (L junction)."""
-    def s(dc, dr):
+    """Full 47-tile blob autotile pick from 8 neighbours, so masses tile with
+    correct edges, outer corners AND inner (concave) corners — e.g. where a
+    descending wall meets an adjacent floor (L junction)."""
+    def at(dc, dr):
         return (c + dc, r + dr) in solid
-    U, D, L, R = s(0, -1), s(0, 1), s(-1, 0), s(1, 0)
-    UL, UR, DL, DR = s(-1, -1), s(1, -1), s(-1, 1), s(1, 1)
-    n = U + D + L + R
-    if n == 0:
-        return (3, 3)                                  # isolated
-    if n == 1:
-        if D: return (3, 0)                            # pillar top
-        if U: return (3, 2)                            # pillar bottom
-        if R: return (0, 3)                            # bar left end
-        return (2, 3)                                  # bar right end
-    if n == 2:
-        if U and D: return (3, 1)                      # pillar middle
-        if L and R: return (1, 3)                      # bar middle
-        if D and R: return (0, 0) if DR else (7, 3)    # TL outer corner
-        if D and L: return (2, 0) if DL else (8, 3)    # TR
-        if U and R: return (0, 2) if UR else (9, 3)    # BL
-        return (2, 2) if UL else (10, 3)               # BR (U and L)
-    if n == 3:
-        if not U:                                      # top edge — lower corners
-            if DL and DR: return (1, 0)
-            if DR: return (4, 2)
-            if DL: return (5, 2)
-            return (11, 2)
-        if not D:                                      # bottom edge — upper corners
-            if UL and UR: return (1, 2)
-            if UR: return (6, 2)
-            if UL: return (7, 2)
-            return (4, 3)
-        if not L:                                      # left edge — right corners
-            if UR and DR: return (0, 1)
-            if DR: return (8, 1)
-            if UR: return (11, 1)
-            return (5, 3)
-        if UL and DL: return (2, 1)                    # right edge — left corners
-        if DL: return (9, 2)
-        if UL: return (10, 2)
-        return (6, 3)
-    # n == 4: interior — pick by which diagonal corners are missing
-    m = {name for name, present in
-         (("TL", UL), ("TR", UR), ("BL", DL), ("BR", DR)) if not present}
-    return {
-        frozenset():                  (1, 1),
-        frozenset({"TL"}):            (4, 0),
-        frozenset({"TR"}):            (5, 0),
-        frozenset({"BL"}):            (4, 1),
-        frozenset({"BR"}):            (5, 1),
-        frozenset({"TL", "TR"}):      (6, 0),
-        frozenset({"TL", "BL"}):      (7, 0),
-        frozenset({"TR", "BR"}):      (8, 0),
-        frozenset({"BL", "BR"}):      (9, 0),
-        frozenset({"TL", "BR"}):      (10, 0),
-        frozenset({"TR", "BL"}):      (11, 0),
-        frozenset({"TL", "TR", "BL"}): (6, 1),
-        frozenset({"TL", "TR", "BR"}): (7, 1),
-        frozenset({"TL", "BL", "BR"}): (8, 1),
-        frozenset({"TR", "BL", "BR"}): (9, 1),
-    }.get(frozenset(m), (10, 1))                       # all four missing
+    return blob47(at(0, -1), at(1, 0), at(0, 1), at(-1, 0),
+                  at(-1, -1), at(1, -1), at(-1, 1), at(1, 1))
 
 
 # Rows a `platform` surface fills downward (kept in sync with
@@ -161,7 +279,7 @@ def _blob_tile(c, r, solid):
 PLATFORM_THICKNESS = 2
 
 
-def _expand_shapes(shapes: list, floor_bottom: int) -> list:
+def _expand_shapes(shapes: list, floor_bottom: int, bridge_tiles: bool = True) -> list:
     """Expand SURFACE terrain shapes into a flat, de-duplicated, column-major list
     of (col, row, src, ax, ay). Each shape carries only its walkable top edge; the
     converter reconstructs the filled volume below:
@@ -208,9 +326,11 @@ def _expand_shapes(shapes: list, floor_bottom: int) -> list:
                 ax, ay = _FP_L if c == s["col_start"] else _FP_R if c == s["col_end"] else _FP_M
                 cells[(c, r)] = (1, ax, ay)
         elif t == "bridge":
+            # biomes without wood-bridge art render bridges as floating platforms
+            bl, bm, br = (_BR_L, _BR_M, _BR_R) if bridge_tiles else (_FP_L, _FP_M, _FP_R)
             r = s["row"]
             for c in range(s["col_start"], s["col_end"] + 1):
-                ax, ay = _BR_L if c == s["col_start"] else _BR_R if c == s["col_end"] else _BR_M
+                ax, ay = bl if c == s["col_start"] else br if c == s["col_end"] else bm
                 cells[(c, r)] = (1, ax, ay)
         else:
             raise ValueError(f"Unknown terrain shape type: {t!r}")
@@ -227,14 +347,12 @@ def _atlas0_block() -> str:
     return "\n".join(lines)
 
 
-def _atlas1_block() -> str:
+def _atlas1_block(bridge_tiles: bool = True) -> str:
     phys = "PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)"
-    declared = [
-        (0, 4, True), (1, 4, True),
-        (2, 0, True), (2, 4, True),
-        (3, 0, True), (3, 4, True),
-        (4, 0, True), (4, 4, False),
-    ]
+    declared = [(2, 0, True), (3, 0, True), (4, 0, True)]
+    if bridge_tiles:  # wood-bridge row exists only on the GrassLand sheet
+        declared += [(0, 4, True), (1, 4, True), (2, 4, True),
+                     (3, 4, True), (4, 4, False)]
     lines = []
     for ax, ay, has_phys in declared:
         lines.append(f"{ax}:{ay}/0 = 0")
@@ -243,57 +361,60 @@ def _atlas1_block() -> str:
     return "\n".join(lines)
 
 
-def _prop_position(prop: dict) -> tuple[float, float]:
-    col, row, ptype = prop["col"], prop["row"], prop["type"]
-    px = col * 48 + 24.0
-    if ptype in _TALL_PROPS:
-        py = float((row + 1) * 48 - (_TALL_PROPS[ptype] * 3) // 2)
-    else:
-        py = float(row * 48 + 24)
-    return px, py
+def _prop_position(prop: dict, prop_paths: dict) -> tuple[float, float]:
+    # Feet rest on the tile's bottom edge; for 16px-tall art this equals
+    # tile-centred, for taller art (trees, doors) it stops them sinking in.
+    col, row = prop["col"], prop["row"]
+    h = _png_height(prop_paths[prop["type"]])
+    return col * 48 + 24.0, float((row + 1) * 48 - (h * 3) // 2)
 
 
-def _door_position(col: int, row: int) -> tuple[float, float]:
-    # Entry door sprite is 16×32 source px → 48×96 world px; feet on floor
-    return float(col * 48 + 24), float((row + 1) * 48 - (32 * 3) // 2)
+def _door_position(col: int, row: int, tex: str) -> tuple[float, float]:
+    return float(col * 48 + 24), float((row + 1) * 48 - (_png_height(tex) * 3) // 2)
 
 
 def build_tscn(spec: dict) -> str:
+    biome = spec.get("biome", "GrassLand")
+    if biome not in BIOMES:
+        raise ValueError(f"Unknown biome {biome!r}; supported: {list(BIOMES)}")
+    cfg        = BIOMES[biome]
+    prop_paths = cfg["props"]
     W          = spec["width_tiles"]
     water_row  = spec["waterline_row"]
     water_y    = water_row * 48
     floor_y    = water_y - 48  # row above waterline is typically floor, but use water_y
 
-    terrain_cells = _expand_shapes(spec.get("terrain_shapes", []), water_row - 1)
+    terrain_cells = _expand_shapes(spec.get("terrain_shapes", []), water_row - 1,
+                                   cfg["bridge_tiles"])
     terrain_b64   = encode_tilemap(terrain_cells)
 
     # Collect unique prop types to emit ext_resources for each
     prop_types_needed = list(dict.fromkeys(p["type"] for p in spec.get("props", [])))
-    missing = [pt for pt in prop_types_needed if pt not in _PROP_PATHS]
+    missing = [pt for pt in prop_types_needed if pt not in prop_paths]
     if missing:
-        raise ValueError(f"Unknown prop type(s): {missing}")
+        raise ValueError(f"Unknown prop type(s) for {biome}: {missing}")
 
     # Build ext_resource block
     base_resources = [
-        ('Texture2D',    'res://assets/environment/GrassLand/Terrain/Grassland_Terrain_47Tiles.png', 'terrain_tex'),
-        ('Texture2D',    'res://assets/environment/GrassLand/Terrain/Grassland_Terrain_ExtraTiles.png', 'extra_tex'),
-        ('PackedScene',  'res://scenes/background.tscn',  'bg'),
+        ('Texture2D',    cfg["tiles47"],                  'terrain_tex'),
+        ('Texture2D',    cfg["extra"],                    'extra_tex'),
+        ('PackedScene',  cfg["background"],               'bg'),
         ('PackedScene',  'res://scenes/player.tscn',      'player'),
         ('PackedScene',  'res://scenes/enemy.tscn',       'enemy'),
         ('PackedScene',  'res://scenes/door.tscn',        'door'),
         ('PackedScene',  'res://scenes/water.tscn',       'water'),
-        ('Texture2D',    'res://assets/environment/GrassLand/Props/GrassLand_Entry_1.png', 'entry1'),
-        ('Texture2D',    'res://assets/environment/GrassLand/Props/GrassLand_Entry_2.png', 'entry2'),
+        ('Texture2D',    cfg["save_door"],                'entry1'),
+        ('Texture2D',    cfg["exit_door"],                'entry2'),
     ]
     prop_resources = [
-        ('Texture2D', _PROP_PATHS[pt], f"t_{pt}") for pt in prop_types_needed
+        ('Texture2D', prop_paths[pt], f"t_{pt}") for pt in prop_types_needed
     ]
     item_types_needed = list(dict.fromkeys(it["type"] for it in spec.get("items", [])))
-    missing_items = [it for it in item_types_needed if it not in _ITEM_PATHS]
+    missing_items = [it for it in item_types_needed if it not in _ITEM_SCENES]
     if missing_items:
         raise ValueError(f"Unknown item type(s): {missing_items}")
     item_resources = [
-        ('Texture2D', _ITEM_PATHS[it], f"i_{it}") for it in item_types_needed
+        ('PackedScene', _ITEM_SCENES[it], f"i_{it}") for it in item_types_needed
     ]
     all_resources = base_resources + prop_resources + item_resources
     n_ext = len(all_resources)
@@ -335,7 +456,7 @@ width_px = {float(water_w)}
     # Props nodes
     prop_nodes = []
     for i, p in enumerate(spec.get("props", [])):
-        px, py = _prop_position(p)
+        px, py = _prop_position(p, prop_paths)
         nname = f"{p['type'].capitalize()}{i}"
         prop_nodes.append(f"""
 [node name="{nname}" type="Sprite2D" parent="Props"]
@@ -351,26 +472,27 @@ texture = ExtResource("t_{p['type']}")""")
         iy = float(it["row"] * 48 + 24)
         nname = f"{it['type'].capitalize()}{i}"
         item_nodes.append(f"""
-[node name="{nname}" type="Sprite2D" parent="Items"]
-texture_filter = 1
-scale = Vector2(2, 2)
-position = Vector2({ix}, {iy})
-texture = ExtResource("i_{it['type']}")""")
+[node name="{nname}" parent="Items" instance=ExtResource("i_{it['type']}")]
+position = Vector2({ix}, {iy})""")
 
-    # Enemy nodes
+    # Enemy nodes — kind comes from the spec if given, else a deterministic pick
+    # from the biome's pool (position-hashed so a level always builds the same)
     enemy_nodes = []
+    pool = cfg["enemy_kinds"]
     for i, e in enumerate(spec.get("enemies", [])):
         ex = float(e["col"] * 48 + 24)
         ey = float(e["row"] * 48 + 24)
+        kind = e.get("type") or pool[(e["col"] * 7 + e["row"] * 13) % len(pool)]
         enemy_nodes.append(f"""
 [node name="Enemy{i}" parent="." instance=ExtResource("enemy")]
-position = Vector2({ex}, {ey})""")
+position = Vector2({ex}, {ey})
+kind = "{kind}\"""")
 
     # Door nodes
     sd = spec["save_door"]
     ed = spec["exit_door"]
-    sx, sy = _door_position(sd["col"], sd["row"])
-    ex_, ey_ = _door_position(ed["col"], ed["row"])
+    sx, sy = _door_position(sd["col"], sd["row"], cfg["save_door"])
+    ex_, ey_ = _door_position(ed["col"], ed["row"], cfg["exit_door"])
     # Doors without an explicit target advance Game's playlist (door.gd
     # next_door) — this is what lets community levels chain newest -> older.
     ed_next = "" if ed["target_scene"] else "\nnext_door = true"
@@ -398,7 +520,7 @@ texture_region_size = Vector2i(16, 16)
 [sub_resource type="TileSetAtlasSource" id="atlas1"]
 texture = ExtResource("extra_tex")
 texture_region_size = Vector2i(16, 16)
-{_atlas1_block()}
+{_atlas1_block(cfg["bridge_tiles"])}
 
 [sub_resource type="TileSet" id="tileset"]
 tile_size = Vector2i(16, 16)

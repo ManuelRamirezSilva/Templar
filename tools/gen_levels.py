@@ -283,13 +283,15 @@ def _place_items(spots, count, reserved):
     return items, used
 
 
-def generate_level(rng, index):
+def generate_level(rng, index, arch=None, enemy_boost=0, height=None):
     # 16:9 levels matching the user's drawing canvas: pick a height, derive the
     # width from the 16:9 ratio (within a tile of rounding).
-    H = rng.randint(18, 27)
+    # arch/enemy_boost/height let gen_story.py steer difficulty; defaults keep
+    # the dataset path byte-identical (same rng draws in the same order).
+    H = height if height else rng.randint(18, 27)
     W = round(H * 16 / 9)
 
-    arch = rng.choice(ARCHETYPES)
+    arch = arch or rng.choice(ARCHETYPES)
     core = arch(rng, W, H)
     terrain = core["terrain"]
     has_water = core["has_water"]
@@ -323,7 +325,7 @@ def generate_level(rng, index):
     enemy_spots = [(c, r) for (c, r) in spots if c not in reserved and c not in item_cols]
     rng.shuffle(enemy_spots)
     lo, hi = core["enemy_range"]
-    n = min(rng.randint(lo, hi), len(enemy_spots))
+    n = min(rng.randint(lo, hi) + enemy_boost, len(enemy_spots))
     enemies = [{"col": c, "row": r - 1} for (c, r) in enemy_spots[:n]]
 
     # Canonical array order: the autoregressive training target follows one

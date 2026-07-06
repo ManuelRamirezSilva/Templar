@@ -21,10 +21,11 @@ import re
 import sys
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_sft_data import SFT_PROMPT
-from tscn_from_json import build_tscn
+from tscn_from_json import build_tscn, BIOMES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INBOX = os.path.join(ROOT, "dataset", "inbox")
@@ -51,11 +52,12 @@ def _cell(d, w, h):
         return None
 
 
-def repair_spec(spec, name, w, h):
+def repair_spec(spec, name, w, h, biome="GrassLand"):
     """Force the invariants build_tscn and the game rely on; clamp everything
-    into the w x h grid; drop malformed entries rather than failing."""
+    into the w x h grid; drop malformed entries rather than failing. `biome` is
+    the user's pick from the drawing page (the VLM's prediction is ignored)."""
     spec["name"] = name
-    spec["biome"] = "GrassLand"
+    spec["biome"] = biome if biome in BIOMES else "GrassLand"
     spec["width_tiles"] = w
     spec["height_tiles"] = h
     spec["props"] = []
@@ -151,7 +153,7 @@ PAGE = r"""<!doctype html>
                touch-action: none; overscroll-behavior: none; }
   #bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
          padding: 8px; background: #333; }
-  #bar button { min-height: 40px; font-size: 15px; }
+  #bar button, #bar select { min-height: 40px; font-size: 15px; }
   .swatch { width: 40px; height: 40px; border: 2px solid #333; border-radius: 6px; }
   .swatch.active { border-color: #fff; }
   #wrap { display: flex; justify-content: center; padding: 8px; }
@@ -166,6 +168,7 @@ PAGE = r"""<!doctype html>
   <input id="width" type="range" min="2" max="24" value="5">
   <button id="undo">Undo</button>
   <button id="clear">Clear</button>
+  <select id="biome"></select>
   <button id="build">Build level</button>
   <span id="status"></span>
 </div>
@@ -175,6 +178,8 @@ PAGE = r"""<!doctype html>
 const LEGEND = { "terrain": "#111111", "start": "#1a9c26", "enemy": "#d21f1f",
   "coin": "#d4a017", "chest": "#7a4a12", "save door": "#0f8f8f",
   "exit door / water": "#1f4fd2" };
+const bsel = document.getElementById("biome");
+for (const b of __BIOMES__) bsel.add(new Option(b, b));
 const c = document.getElementById("c"), ctx = c.getContext("2d");
 ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
 ctx.lineCap = ctx.lineJoin = "round";
@@ -231,7 +236,8 @@ document.getElementById("build").onclick = () => {
   status.textContent = "building…";
   c.toBlob(async blob => {
     try {
-      const resp = await fetch("/sketch", { method: "POST", body: blob });
+      const resp = await fetch("/sketch?biome=" + encodeURIComponent(bsel.value),
+                               { method: "POST", body: blob });
       const out = await resp.json();
       status.textContent = out.ok
         ? "ready: " + out.name + " — open the game's Community menu"
@@ -257,11 +263,14 @@ class SketchHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != "/":
             return self._send(404, '{"error": "not found"}')
-        self._send(200, PAGE, "text/html; charset=utf-8")
+        self._send(200, PAGE.replace("__BIOMES__", json.dumps(list(BIOMES))),
+                   "text/html; charset=utf-8")
 
     def do_POST(self):
-        if self.path != "/sketch":
+        path, _, query = self.path.partition("?")
+        if path != "/sketch":
             return self._send(404, '{"error": "not found"}')
+        biome = parse_qs(query).get("biome", ["GrassLand"])[0]
         png = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if not png.startswith(b"\x89PNG"):
             return self._send(400, json.dumps({"ok": False, "error": "not a PNG"}))
@@ -273,7 +282,8 @@ class SketchHandler(BaseHTTPRequestHandler):
         try:
             reply = call_vlm(self.cfg.vlm_url, self.cfg.vlm_model, png,
                              self.cfg.w, self.cfg.h)
-            spec = repair_spec(extract_json(reply), name, self.cfg.w, self.cfg.h)
+            spec = repair_spec(extract_json(reply), name, self.cfg.w, self.cfg.h,
+                               biome)
             with open(os.path.join(INBOX, name + ".json"), "w") as f:
                 json.dump(spec, f, indent=1)
             with open(os.path.join(SCENES, name + ".tscn"), "w") as f:

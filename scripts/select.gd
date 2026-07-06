@@ -65,5 +65,21 @@ func _pick(id: String) -> void:
 	var levels: Array[String] = Game.queued_levels.duplicate()
 	Game.queued_levels.clear()
 	if levels.is_empty():
+		levels = _story_levels()   # the campaign: new biome + harder each level
+	if levels.is_empty():
 		levels = ["res://scenes/level002.tscn"]
 	Game.start(levels)
+
+
+# story_NN_<biome>.tscn written by tools/gen_story.py; NN = campaign order
+# (one level per biome, difficulty ramping). Exit doors chain via next_door.
+func _story_levels() -> Array[String]:
+	var found: Array[String] = []
+	var dir := DirAccess.open("res://scenes")
+	if dir == null:
+		return found
+	for f in dir.get_files():
+		if f.begins_with("story_") and f.ends_with(".tscn"):
+			found.append("res://scenes/" + f)
+	found.sort()
+	return found

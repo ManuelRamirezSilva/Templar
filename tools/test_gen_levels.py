@@ -240,7 +240,8 @@ def test_spec_with_items_converts():
     assert spec["items"], "expected items"
     tscn = build_tscn(spec)
     assert 'name="Items"' in tscn
-    assert "res://assets/items/coin.png" in tscn or "res://assets/items/chest.png" in tscn
+    # items are live scenes (touch-pickup coins / openable chests), not sprites
+    assert "res://scenes/coin.tscn" in tscn or "res://scenes/chest.tscn" in tscn
 
 
 if __name__ == "__main__":

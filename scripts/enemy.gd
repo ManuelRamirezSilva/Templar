@@ -18,7 +18,6 @@ var health := 2
 var max_health := 2
 var bar: Node2D
 var bar_fill: ColorRect
-var bar_t := 0.0
 var damage := 1
 var behavior := "wander"
 var dir := 0.0  # -1, 0, or 1
@@ -45,6 +44,9 @@ func _ready() -> void:
 	dmg_shape.shape.size.x = dmg_w
 	sprite.play("idle")
 	think_timer.timeout.connect(_pick_move)
+	# DamageArea only monitors during a melee swing — walking into an enemy is
+	# harmless; damage lands mid-attack, in front of it (see _on_touch_player)
+	damage_area.monitoring = false
 	damage_area.body_entered.connect(_on_touch_player)
 	sprite.animation_finished.connect(_on_anim_finished)
 	_pick_move()
@@ -53,11 +55,6 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y += GRAVITY * delta
-
-	if bar_t > 0.0:
-		bar_t -= delta
-		if bar_t <= 0.0:
-			bar.visible = false
 
 	if dead:
 		velocity.x = 0
@@ -90,6 +87,13 @@ func _physics_process(delta: float) -> void:
 			dir = signf(dx)
 	elif behavior == "ranged" and in_aggro and cooldown_t <= 0.0:
 		_shoot(player)
+	elif behavior == "wander" and in_aggro and cooldown_t <= 0.0:
+		# wanderers don't pursue, but lunge when the player strays close
+		var wdx: float = player.position.x - position.x
+		if absf(wdx) <= cfg.get("atk_range", 0.0):
+			dir = 0.0
+			sprite.flip_h = wdx < 0
+			_melee_attack()
 
 	if is_on_wall() and dir != 0:
 		dir = -dir
@@ -104,10 +108,9 @@ func _physics_process(delta: float) -> void:
 		sprite.play("idle")
 
 
-# small hp bar above the head; hidden until hit, fades out after a beat
+# small hp bar above the head; always visible so mobs read at a glance
 func _build_bar() -> void:
 	bar = Node2D.new()
-	bar.visible = false
 	var bg := ColorRect.new()
 	bg.color = Color(0, 0, 0, 0.7)
 	bg.size = Vector2(48, 7)
@@ -140,6 +143,9 @@ func _melee_attack() -> void:
 	var tip: float = cfg.get("atk_range", 70.0)
 	dmg_shape.shape.size.x = dmg_w / 2.0 + tip
 	dmg_shape.position.x = (tip - dmg_w / 2.0) / 2.0 * (-1.0 if sprite.flip_h else 1.0)
+	# arm the hitbox for the swing; enabling monitoring re-reports bodies
+	# already inside, so a point-blank player still gets hit
+	damage_area.monitoring = true
 	sprite.play("attack")
 
 
@@ -161,12 +167,19 @@ func _shoot(player: Node2D) -> void:
 func _on_anim_finished() -> void:
 	if sprite.animation == "attack":
 		attacking = false
+		damage_area.monitoring = false
 		dmg_shape.shape.size.x = dmg_w
 		dmg_shape.position.x = 0.0
 
 
 func _on_touch_player(body: Node) -> void:
-	if not dead and body.has_method("take_damage"):
+	# only lands mid-swing, and only on the side the enemy is facing
+	if dead or not attacking:
+		return
+	var forward := -1.0 if sprite.flip_h else 1.0
+	if (body.position.x - position.x) * forward < 0.0:
+		return
+	if body.has_method("take_damage"):
 		body.take_damage(damage)
 
 
@@ -175,8 +188,6 @@ func hit(dmg := 1) -> void:
 		return
 	health -= dmg
 	bar_fill.size.x = 46.0 * maxf(health, 0) / max_health
-	bar.visible = true
-	bar_t = 2.0
 	if health <= 0:
 		die()
 		return

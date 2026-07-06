@@ -10,32 +10,38 @@ reference this file instead.
 **Tile size:** `16x16`.
 **Grid:** 12 columns × 4 rows (positions are atlas coords `(x, y)`, `(0,0)` = top-left).
 
+"Missing X" = that diagonal neighbour is empty, so the art shows an inner
+(concave) notch at that corner. Decoded from
+`assets/environment/47Tiles_Structure_Guide.png` (white lining = exposed side,
+white dot = open diagonal); the machine-readable version is `_BLOB47` in
+[`tools/tscn_from_json.py`](../../tools/tscn_from_json.py).
+
 | (x, y)   | Name                              || (x, y)   | Name                              |
 | :------- | :-------------------------------- || :------- | :-------------------------------- |
-| `(0, 0)` | Outer Corner Top-Left             || `(6, 0)` | Inner Missing TL & TR             |
-| `(1, 0)` | Outer Edge Top                    || `(7, 0)` | Inner Missing TL & BL             |
-| `(2, 0)` | Outer Corner Top-Right            || `(8, 0)` | Inner Missing TR & BR             |
-| `(3, 0)` | Pillar Top                        || `(9, 0)` | Inner Missing BL & BR             |
-| `(4, 0)` | Inner Corner Missing Top-Left     || `(10,0)` | Inner Missing TL & BR             |
-| `(5, 0)` | Inner Corner Missing Top-Right    || `(11,0)` | Inner Missing TR & BL             |
-| `(0, 1)` | Outer Edge Left                   || `(6, 1)` | Inner Missing TL, TR, BL          |
-| `(1, 1)` | Center Solid                      || `(7, 1)` | Inner Missing TL, TR, BR          |
-| `(2, 1)` | Outer Edge Right                  || `(8, 1)` | Inner Missing TL, BL, BR          |
-| `(3, 1)` | Pillar Middle                     || `(9, 1)` | Inner Missing TR, BL, BR          |
-| `(4, 1)` | Inner Corner Missing Bottom-Left  || `(10,1)` | Inner Missing All Corners         |
-| `(5, 1)` | Inner Corner Missing Bottom-Right || `(11,1)` | Left Edge + Missing BR            |
-| `(0, 2)` | Outer Corner Bottom-Left          || `(6, 2)` | Bottom Edge + Missing TL          |
-| `(1, 2)` | Outer Edge Bottom                 || `(7, 2)` | Bottom Edge + Missing TR          |
-| `(2, 2)` | Outer Corner Bottom-Right         || `(8, 2)` | Left Edge + Missing TR            |
-| `(3, 2)` | Pillar Bottom                     || `(9, 2)` | Right Edge + Missing TL           |
-| `(4, 2)` | Top Edge + Missing BL             || `(10,2)` | Right Edge + Missing BL           |
-| `(5, 2)` | Top Edge + Missing BR             || `(11,2)` | Top Edge + Missing BL & BR        |
-| `(0, 3)` | Bar Left End                      || `(6, 3)` | Right Edge + Missing TL & BL      |
-| `(1, 3)` | Bar Middle                        || `(7, 3)` | Top & Left Edge + Missing BR      |
-| `(2, 3)` | Bar Right End                     || `(8, 3)` | Top & Right Edge + Missing BL     |
-| `(3, 3)` | Isolated                          || `(9, 3)` | Bottom & Left Edge + Missing TR   |
-| `(4, 3)` | Bottom Edge + Missing TL & TR     || `(10,3)` | Bottom & Right Edge + Missing TL  |
-| `(5, 3)` | Left Edge + Missing TR & BR       ||          |                                   |
+| `(0, 0)` | Outer Corner Top-Left             || `(6, 0)` | Top Edge + Missing SE             |
+| `(1, 0)` | Outer Edge Top                    || `(7, 0)` | Outer Corner Top-Right, no diag   |
+| `(2, 0)` | Outer Corner Top-Right            || `(8, 0)` | Inner Missing NE, SW, SE          |
+| `(3, 0)` | Pillar Top                        || `(9, 0)` | Top Edge + Missing SW & SE        |
+| `(4, 0)` | Outer Corner Top-Left, no diag    || `(10,0)` | Inner Missing NW, SW, SE          |
+| `(5, 0)` | Top Edge + Missing SW             || `(11,0)` | Inner Missing SW & SE             |
+| `(0, 1)` | Outer Edge Left                   || `(6, 1)` | Inner Missing NE                  |
+| `(1, 1)` | Center Solid                      || `(7, 1)` | Right Edge + Missing NW           |
+| `(2, 1)` | Outer Edge Right                  || `(8, 1)` | Left Edge + Missing NE & SE       |
+| `(3, 1)` | Pillar Middle                     || `(9, 1)` | Inner Missing All Corners         |
+| `(4, 1)` | Left Edge + Missing NE            || `(10,1)` | Right Edge + Missing NW & SW      |
+| `(5, 1)` | Inner Missing NW                  || `(11,1)` | Inner Missing NW & NE             |
+| `(0, 2)` | Outer Corner Bottom-Left          || `(6, 2)` | Inner Missing SE                  |
+| `(1, 2)` | Outer Edge Bottom                 || `(7, 2)` | Right Edge + Missing SW           |
+| `(2, 2)` | Outer Corner Bottom-Right         || `(8, 2)` | Inner Missing NW, NE, SE          |
+| `(3, 2)` | Pillar Bottom                     || `(9, 2)` | Bottom Edge + Missing NW & NE     |
+| `(4, 2)` | Left Edge + Missing SE            || `(10,2)` | Inner Missing NW, NE, SW          |
+| `(5, 2)` | Inner Missing SW                  || `(11,2)` | Inner Missing NW & SE             |
+| `(0, 3)` | Bar Left End                      || `(6, 3)` | Bottom Edge + Missing NE          |
+| `(1, 3)` | Bar Middle                        || `(7, 3)` | Outer Corner Bottom-Right, no diag|
+| `(2, 3)` | Bar Right End                     || `(8, 3)` | Inner Missing NE & SE             |
+| `(3, 3)` | Isolated                          || `(9, 3)` | Inner Missing NW & SW             |
+| `(4, 3)` | Outer Corner Bottom-Left, no diag || `(10,3)` | Inner Missing NE & SW             |
+| `(5, 3)` | Bottom Edge + Missing NW          || `(11,3)` | (unused)                          |
 
 ## Per-biome instances
 

@@ -51,11 +51,10 @@ func _on_body_entered(body: Node) -> void:
 
 
 func _offer_abilities(player: Node) -> void:
-	var locked: Array = Game.ABILITIES.keys().filter(func(c): return c not in Game.abilities)
-	locked.shuffle()
-	var offer := locked.slice(0, 3)
-	if offer.is_empty():
-		return  # everything already unlocked; the chest is just decor
+	# any color can be offered — picking one you already hold levels it up
+	var pool: Array = Game.ABILITIES.keys()
+	pool.shuffle()
+	var offer := pool.slice(0, 3)
 
 	var layer := CanvasLayer.new()
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -108,7 +107,7 @@ func _ability_card(color: String, player: Node, layer: CanvasLayer) -> TextureBu
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(icon)
 	var name_l := Label.new()
-	name_l.text = info.name
+	name_l.text = "%s %s" % [info.name, Game.roman(Game.abilities.get(color, 0) + 1)]
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.add_theme_font_size_override("font_size", 28)
 	name_l.add_theme_color_override("font_color", Ui.CRIMSON)

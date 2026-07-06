@@ -26,15 +26,28 @@ const ABILITIES := {
 	"White":  {"name": "Aegis",      "desc": "Hit protection lasts 2x", "icon": "White4"},
 }
 
-# Colors unlocked this run (keys of ABILITIES). Survives death, reset on start().
-var abilities: Array[String] = []
+# Abilities held this run: color (key of ABILITIES) -> level (1+). Chests can
+# grant the same color again to level it up. Lost on death, reset on start().
+var abilities: Dictionary = {}
+
+
+# 3 -> "III"; 0 or less -> "" (no numeral on locked slots)
+static func roman(n: int) -> String:
+	var out := ""
+	var vals := [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+	var syms := ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+	for i in vals.size():
+		while n >= vals[i]:
+			out += syms[i]
+			n -= vals[i]
+	return out
 
 
 func start(levels: Array[String]) -> void:
 	playlist = levels
 	level_index = 0
 	coins = 0
-	abilities = []
+	abilities = {}
 	if playlist.is_empty():
 		get_tree().change_scene_to_file("res://scenes/select.tscn")
 		return

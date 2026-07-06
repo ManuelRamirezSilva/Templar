@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/environment/Cave/Background/Cave_Background_1.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/environment/Cave/Background/Cave_Background_2.png" id="2"]
+
+[node name="Background" type="ParallaxBackground"]
+
+[node name="DeepRock" type="ParallaxLayer" parent="."]
+motion_scale = Vector2(0.1, 0)
+motion_mirroring = Vector2(1104, 0)
+[node name="Sprite2D" type="Sprite2D" parent="DeepRock"]
+texture_filter = 1
+centered = false
+scale = Vector2(3, 3)
+position = Vector2(0, 0)
+texture = ExtResource("1")
+
+[node name="RockFrame" type="ParallaxLayer" parent="."]
+motion_scale = Vector2(0.3, 0)
+motion_mirroring = Vector2(1296, 0)
+[node name="Sprite2D" type="Sprite2D" parent="RockFrame"]
+texture_filter = 1
+centered = false
+scale = Vector2(3, 3)
+position = Vector2(0, 24)
+texture = ExtResource("2")

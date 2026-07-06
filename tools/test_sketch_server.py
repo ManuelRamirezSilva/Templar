@@ -80,6 +80,13 @@ def test_repair_fills_and_clamps():
     assert 0 <= out["player_spawn"]["col"] < 34
 
 
+def test_repair_biome_passthrough_and_fallback():
+    assert repair_spec(json.loads(json.dumps(SPEC)), "c", 34, 19,
+                       "Desert")["biome"] == "Desert"
+    assert repair_spec(json.loads(json.dumps(SPEC)), "c", 34, 19,
+                       "Lava")["biome"] == "GrassLand"
+
+
 def test_next_name_first_free_slot():
     tmp = tempfile.mkdtemp()
     assert next_name(tmp) == "community_000"
@@ -173,8 +180,10 @@ def test_get_serves_drawing_page():
     try:
         page = _rq.urlopen(url + "/").read().decode()
         for needle in ("<canvas", 'width="1024"', 'height="576"',
-                       "pointerdown", "/sketch", "Build level"):
+                       "pointerdown", "/sketch", "Build level",
+                       '"GrassLand"', '"Desert"', '"SnowLand"', '"Dungeon"'):
             assert needle in page
+        assert "__BIOMES__" not in page
     finally:
         srv.shutdown(); vlm.shutdown()
 
@@ -194,6 +203,23 @@ def test_post_sketch_end_to_end():
         assert saved["name"] == "community_000"
         tscn = open(os.path.join(tmp, "scenes", "community_000.tscn")).read()
         assert tscn.startswith("[gd_scene") and "next_door = true" in tscn
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_post_sketch_biome_param_selects_art():
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        out = json.loads(_rq.urlopen(_rq.Request(
+            url + "/sketch?biome=Dungeon", data=_tiny_png(), method="POST")).read())
+        assert out["ok"] is True
+        saved = json.load(open(os.path.join(tmp, "inbox", "community_000.json")))
+        assert saved["biome"] == "Dungeon"
+        tscn = open(os.path.join(tmp, "scenes", "community_000.tscn")).read()
+        assert "Dungeon_Terrain_47Tiles.png" in tscn
+        assert "background_dungeon.tscn" in tscn
     finally:
         srv.shutdown(); vlm.shutdown()
 

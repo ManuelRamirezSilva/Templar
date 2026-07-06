@@ -41,10 +41,10 @@ def test_autotile_inner_corners():
     """Concave junctures (wall meets floor) get inner-corner tiles, not flat filler."""
     g = ["####", "####", "##..", "##.."]
     by = {(x, y): (ax, ay) for x, y, s, ax, ay, a in L.autotile(g)}
-    assert by[(1, 1)] == (5, 1), "missing bottom-right corner"
+    assert by[(1, 1)] == (6, 2), "missing bottom-right corner"
     g2 = ["####", "####", "..##", "..##"]
     by2 = {(x, y): (ax, ay) for x, y, s, ax, ay, a in L.autotile(g2)}
-    assert by2[(2, 1)] == (4, 1), "missing bottom-left corner"
+    assert by2[(2, 1)] == (5, 2), "missing bottom-left corner"
 
 
 def test_autotile_pillar_and_bar():

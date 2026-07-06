@@ -76,7 +76,8 @@ func _ready() -> void:
 	ranged = cfg.ranged
 	base_damage = cfg.get("damage", 1)
 	for color in Game.abilities:
-		_apply_ability_stats(color)
+		for _lv in Game.abilities[color]:
+			_apply_ability_stats(color)
 	health = max_health
 	# melee hitbox spans from the body edge to the weapon tip of the current
 	# combo step (roster "tips", measured per attack animation)
@@ -292,7 +293,19 @@ func _build_hud() -> void:
 	for i in max_health:
 		hearts_box.add_child(_icon_rect(_heart_texture(), Vector2(48, 45)))
 	for color in SLOT_COLORS:
-		slots_box.add_child(_icon_rect(_slot_texture(color), Vector2(48, 48)))
+		var slot := _icon_rect(_slot_texture(color), Vector2(48, 48))
+		# ability level as a roman numeral in the slot's bottom-right corner
+		var lv := Label.new()
+		lv.name = "Lv"
+		lv.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		lv.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		lv.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		lv.add_theme_font_size_override("font_size", 16)
+		lv.add_theme_color_override("font_outline_color", Color.BLACK)
+		lv.add_theme_constant_override("outline_size", 8)
+		slot.add_child(lv)
+		slots_box.add_child(slot)
+	_update_slots()
 	$HUD/CoinRow/CoinIcon.texture = _coin_texture()
 	# stat bullet list on the right, under the ability slots; refreshed by _update_hud
 	stats_label = Label.new()
@@ -353,14 +366,22 @@ func _apply_ability_stats(color: String) -> void:
 		"White": invincible_time *= 2.0
 
 
-# Called by an opened chest with the ability the player picked.
+# Called by an opened chest with the ability the player picked. Picking a
+# color you already hold levels it up (its stat bonus applies again).
 func unlock_ability(color: String) -> void:
-	Game.abilities.append(color)
+	Game.abilities[color] = Game.abilities.get(color, 0) + 1
 	_apply_ability_stats(color)
-	slots_box.get_child(SLOT_COLORS.find(color)).texture = _slot_texture(color)
+	_update_slots()
 	while hearts_box.get_child_count() < max_health:
 		hearts_box.add_child(_icon_rect(_heart_texture(), Vector2(48, 45)))
 	_update_hud()
+
+
+func _update_slots() -> void:
+	for i in SLOT_COLORS.size():
+		var slot: TextureRect = slots_box.get_child(i)
+		slot.texture = _slot_texture(SLOT_COLORS[i])
+		slot.get_node("Lv").text = Game.roman(Game.abilities.get(SLOT_COLORS[i], 0))
 
 
 static func _icon_rect(tex: Texture2D, size: Vector2) -> TextureRect:
@@ -380,6 +401,7 @@ func collect_coin() -> void:
 
 func _die() -> void:
 	Game.coins = 0
+	Game.abilities.clear()   # death costs your powerups; respawn starts clean
 	dead = true
 	invincible_t = 999.0
 	hitbox.monitoring = false

@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Background/Stronghold_Background_1.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Background/Stronghold_Background_2.png" id="2"]
+
+[node name="Background" type="ParallaxBackground"]
+
+[node name="BannerHall" type="ParallaxLayer" parent="."]
+motion_scale = Vector2(0.15, 0)
+motion_mirroring = Vector2(1392, 0)
+[node name="Sprite2D" type="Sprite2D" parent="BannerHall"]
+texture_filter = 1
+centered = false
+scale = Vector2(3, 3)
+position = Vector2(0, 0)
+texture = ExtResource("1")
+
+[node name="ArchWall" type="ParallaxLayer" parent="."]
+motion_scale = Vector2(0.4, 0)
+motion_mirroring = Vector2(1872, 0)
+[node name="Sprite2D" type="Sprite2D" parent="ArchWall"]
+texture_filter = 1
+centered = false
+scale = Vector2(3, 3)
+position = Vector2(0, 312)
+texture = ExtResource("2")

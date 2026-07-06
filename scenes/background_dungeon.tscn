@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Background/Dungeon_Background_1.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Background/Dungeon_Background_2.png" id="2"]
+
+[node name="Background" type="ParallaxBackground"]
+
+[node name="Walls" type="ParallaxLayer" parent="."]
+motion_scale = Vector2(0.1, 0)
+motion_mirroring = Vector2(1440, 0)
+[node name="Sprite2D" type="Sprite2D" parent="Walls"]
+texture_filter = 1
+centered = false
+scale = Vector2(3, 3)
+position = Vector2(0, 0)
+texture = ExtResource("1")
+
+[node name="Pillars" type="ParallaxLayer" parent="."]
+motion_scale = Vector2(0.4, 0)
+motion_mirroring = Vector2(2112, 0)
+[node name="Sprite2D" type="Sprite2D" parent="Pillars"]
+texture_filter = 1
+centered = false
+scale = Vector2(3, 3)
+position = Vector2(0, 360)
+texture = ExtResource("2")

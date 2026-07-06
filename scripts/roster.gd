@@ -51,7 +51,8 @@ const PLAYERS := {
 # atk_range: swing trigger distance = farthest weapon pixel of the attack anim
 const ENEMIES := {
 	"slime": {"dir": CHARS + "/Slime/Slime", "behavior": "wander",
-		"speed": 70.0, "hp": 2, "damage": 1, "dmg_w": 80.0},
+		"speed": 70.0, "hp": 2, "damage": 1, "dmg_w": 80.0,
+		"aggro": 220.0, "atk_range": 66.0, "cooldown": 1.5},
 	"orc": {"dir": CHARS + "/Orc/Orc", "behavior": "chase", "speed": 110.0,
 		"hp": 3, "damage": 1, "aggro": 350.0, "atk_range": 70.0, "cooldown": 1.2,
 		"dmg_w": 72.0},
