@@ -249,3 +249,64 @@ def test_post_not_png_is_400():
             assert e.code == 400
     finally:
         srv.shutdown(); vlm.shutdown()
+
+
+# ── Create mode ───────────────────────────────────────────────────────────────
+
+def test_next_name_prefix():
+    tmp = tempfile.mkdtemp()
+    assert next_name(tmp, prefix="create") == "create_000"
+    open(os.path.join(tmp, "create_000.png"), "wb").close()
+    open(os.path.join(tmp, "community_000.png"), "wb").close()   # other namespace
+    assert next_name(tmp, prefix="create") == "create_001"
+    assert next_name(tmp) == "community_001"                     # unaffected
+
+
+def test_page_has_create_controls():
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tempfile.mkdtemp())
+    try:
+        page = _rq.urlopen(url + "/").read().decode()
+        for needle in ("Add to creation", "Save creation", 'id="gallery"',
+                       "/create", "/order", "draggable"):
+            assert needle in page, needle
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_create_endpoint_builds_namespaced_level_with_biome():
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        out = json.loads(_rq.urlopen(_rq.Request(
+            url + "/create?biome=Desert", data=_tiny_png(), method="POST")).read())
+        assert out == {"ok": True, "name": "create_000"}
+        # written to the create_ namespace, not community_
+        tscn = open(os.path.join(tmp, "scenes", "create_000.tscn")).read()
+        assert tscn.startswith("[gd_scene")
+        assert "Desert_Terrain_47Tiles.png" in tscn         # biome applied
+        assert "next_door = true" in tscn                   # chains in a playlist
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_order_endpoint_writes_ordered_manifest():
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        for _ in range(3):                                  # create_000..002
+            _rq.urlopen(_rq.Request(url + "/create", data=_tiny_png(), method="POST"))
+        # reorder + drop one; junk / wrong-namespace names are ignored
+        body = json.dumps({"levels": ["create_002", "create_000",
+                                      "create_009", "community_000", "../evil"]}).encode()
+        out = json.loads(_rq.urlopen(_rq.Request(
+            url + "/order", data=body, method="POST",
+            headers={"Content-Type": "application/json"})).read())
+        assert out == {"ok": True, "count": 2}
+        manifest = json.load(open(os.path.join(tmp, "scenes", "creation.json")))
+        assert manifest["playlist"] == [
+            "res://scenes/create_002.tscn", "res://scenes/create_000.tscn"]
+    finally:
+        srv.shutdown(); vlm.shutdown()

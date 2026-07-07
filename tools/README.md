@@ -141,10 +141,22 @@ python3 -m pytest tools/        # gen_levels, converter, build, vlm_spike, rende
 2. `python3 tools/sketch_server.py --vlm-model <served-model-name>`
 3. On the tablet (same Wi-Fi): open `http://<pc-ip>:8080`, draw using the
    legend colors (black terrain, green start, red enemy, gold coin, brown
-   chest, teal save door, blue exit door/water), hit **Build level**.
-4. In the game menu, press **Community** — newest sketch level first; exit
-   doors chain to older ones.
+   chest, teal save door, blue exit door/water), pick a biome from the
+   dropdown (applied after the VLM — never drawn into the sketch).
 
-Every submission is kept as `dataset/inbox/community_NNN.png` (+ the predicted
-`.json`) — failed generations included — so real sketches accumulate as future
-training data.
+Two authoring flows on the page:
+
+- **Community** — hit **Build level**. One drawing becomes
+  `scenes/community_NNN.tscn`; the game's **Community** chip plays these
+  newest-first.
+- **Create** — hit **Add to creation** for each level you draw (choosing its
+  biome first). Each becomes `scenes/create_NNN.tscn` and appears as a card in
+  the strip below the canvas. **Drag the cards** (or use the ◀ ▶ ✕ buttons) to
+  order/remove them, then **Save creation** — this writes `scenes/creation.json`,
+  the ordered playlist the game's **Create** chip plays in that exact order (exit
+  doors chain through it). Reordering only rewrites the manifest; the `.tscn`
+  files stay put.
+
+Every submission is kept as `dataset/inbox/{community,create}_NNN.png` (+ the
+predicted `.json`) — failed generations included — so real sketches accumulate as
+future training data.

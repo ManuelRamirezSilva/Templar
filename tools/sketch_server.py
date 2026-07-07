@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
 """LAN sketch → level server.
 
-Serves a stylus-friendly drawing page; each submitted sketch is saved to
+Serves a stylus-friendly drawing page. Each submitted sketch is saved to
 dataset/inbox/, converted to a level JSON by the fine-tuned VLM (any
 OpenAI-compatible /chat/completions endpoint — `swift deploy` or vLLM), repaired,
-and written as a playable scenes/community_NNN.tscn that the game's
-"Community" menu chip picks up.
+and written as a playable .tscn the game's menu picks up. Two flows:
+
+  Community (POST /sketch): one drawing -> scenes/community_NNN.tscn, a single
+      drop-in level the "Community" chip plays newest-first.
+  Create   (POST /create + POST /order): the user draws several levels, picks a
+      biome per level, and drag-drop orders them. Each level is a
+      scenes/create_NNN.tscn; /order writes scenes/creation.json (the ordered
+      playlist) that the game's "Create" chip plays in that order.
+
+The biome is chosen on the page and applied after the VLM, so one model serves
+every biome; the user never has to draw the biome into the sketch.
 
 Usage:
     python3 tools/sketch_server.py --vlm-model <served-model-name> \
@@ -105,15 +114,16 @@ def repair_spec(spec, name, w, h, biome="GrassLand"):
     return spec
 
 
-def next_name(inbox=None):
-    """First free community_NNN slot, judged by inbox PNGs."""
+def next_name(inbox=None, prefix="community"):
+    """First free <prefix>_NNN slot, judged by inbox PNGs. Community (single-drop)
+    levels use the default prefix; Create-mode levels use prefix='create'."""
     inbox = inbox or INBOX
     os.makedirs(inbox, exist_ok=True)
     taken = {f[:-4] for f in os.listdir(inbox) if f.endswith(".png")}
     n = 0
-    while "community_%03d" % n in taken:
+    while "%s_%03d" % (prefix, n) in taken:
         n += 1
-    return "community_%03d" % n
+    return "%s_%03d" % (prefix, n)
 
 
 def sft_prompt(w, h):
@@ -160,6 +170,16 @@ PAGE = r"""<!doctype html>
   canvas { background: #fff; max-width: 100%; height: auto; border-radius: 4px;
            touch-action: none; }
   #status { color: #ddd; margin-left: auto; padding: 0 6px; }
+  #gallery { display: flex; gap: 8px; overflow-x: auto; padding: 8px;
+             min-height: 8px; background: #2a2a2a; }
+  .card { flex: 0 0 auto; width: 168px; background: #3a3a3a; border-radius: 6px;
+          padding: 4px; cursor: grab; }
+  .card.dragging { opacity: 0.4; }
+  .card img { width: 100%; height: auto; border-radius: 4px; background: #fff;
+              pointer-events: none; display: block; }
+  .card .cap { color: #ddd; font-size: 12px; text-align: center; padding: 2px 0; }
+  .card .ctrls { display: flex; gap: 4px; }
+  .card .ctrls button { flex: 1; min-height: 32px; }
 </style></head>
 <body>
 <div id="bar">
@@ -170,9 +190,14 @@ PAGE = r"""<!doctype html>
   <button id="clear">Clear</button>
   <select id="biome"></select>
   <button id="build">Build level</button>
+  <button id="add">Add to creation</button>
+  <button id="save">Save creation</button>
   <span id="status"></span>
 </div>
 <div id="wrap"><canvas id="c" width="1024" height="576"></canvas></div>
+<!-- Create mode: each added level appears here as a card; drag (or use the arrows)
+     to reorder, then Save creation. The play order is this order. -->
+<div id="gallery"></div>
 <script>
 // Colors carry semantics for the VLM (see render_sketch.py legend).
 const LEGEND = { "terrain": "#111111", "start": "#1a9c26", "enemy": "#d21f1f",
@@ -228,9 +253,10 @@ document.getElementById("undo").onclick = () => {
   const img = undoStack.pop();
   if (img) ctx.putImageData(img, 0, 0);
 };
+function clearCanvas() { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
 document.getElementById("clear").onclick = () => {
   undoStack.push(ctx.getImageData(0, 0, c.width, c.height));
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  clearCanvas();
 };
 document.getElementById("build").onclick = () => {
   status.textContent = "building…";
@@ -245,6 +271,82 @@ document.getElementById("build").onclick = () => {
     } catch (err) { status.textContent = "failed: " + err; }
   }, "image/png");
 };
+
+// --- Create mode: build several levels, order them, save the playlist ---
+const gallery = document.getElementById("gallery");
+
+function galleryNames() {
+  return [...gallery.querySelectorAll(".card")].map(c => c.dataset.name);
+}
+
+function addCard(name, biome, thumb) {
+  const card = document.createElement("div");
+  card.className = "card"; card.draggable = true; card.dataset.name = name;
+  const img = document.createElement("img"); img.src = thumb; card.appendChild(img);
+  const cap = document.createElement("div"); cap.className = "cap";
+  cap.textContent = biome + " · " + name; card.appendChild(cap);
+  const ctrls = document.createElement("div"); ctrls.className = "ctrls";
+  const mk = (t, fn) => { const b = document.createElement("button");
+                          b.textContent = t; b.onclick = fn; return b; };
+  ctrls.appendChild(mk("◀", () => { const p = card.previousElementSibling;
+    if (p) gallery.insertBefore(card, p); }));
+  ctrls.appendChild(mk("✕", () => card.remove()));
+  ctrls.appendChild(mk("▶", () => { const nx = card.nextElementSibling;
+    if (nx) gallery.insertBefore(nx, card); }));
+  card.appendChild(ctrls);
+  gallery.appendChild(card);
+}
+
+document.getElementById("add").onclick = () => {
+  status.textContent = "adding…";
+  const thumb = c.toDataURL("image/png");   // keep a snapshot for the card
+  const biome = bsel.value;
+  c.toBlob(async blob => {
+    try {
+      const resp = await fetch("/create?biome=" + encodeURIComponent(biome),
+                               { method: "POST", body: blob });
+      const out = await resp.json();
+      if (!out.ok) { status.textContent = "failed: " + out.error; return; }
+      addCard(out.name, biome, thumb);
+      clearCanvas();
+      status.textContent = "added " + out.name + " (" + galleryNames().length + " level(s))";
+    } catch (err) { status.textContent = "failed: " + err; }
+  }, "image/png");
+};
+
+document.getElementById("save").onclick = async () => {
+  const levels = galleryNames();
+  if (levels.length === 0) { status.textContent = "add at least one level first"; return; }
+  status.textContent = "saving…";
+  try {
+    const resp = await fetch("/order", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ levels }) });
+    const out = await resp.json();
+    status.textContent = out.ok
+      ? "saved creation (" + out.count + " levels) — open the game's Create menu"
+      : "failed: " + out.error;
+  } catch (err) { status.textContent = "failed: " + err; }
+};
+
+// drag-and-drop reordering (mouse / stylus); the arrows are the touch fallback
+let dragEl = null;
+gallery.addEventListener("dragstart", e => {
+  dragEl = e.target.closest(".card");
+  if (dragEl) dragEl.classList.add("dragging");
+});
+gallery.addEventListener("dragend", () => {
+  if (dragEl) { dragEl.classList.remove("dragging"); dragEl = null; }
+});
+gallery.addEventListener("dragover", e => {
+  e.preventDefault();
+  if (!dragEl) return;
+  const after = [...gallery.querySelectorAll(".card:not(.dragging)")].find(cd => {
+    const r = cd.getBoundingClientRect();
+    return e.clientX < r.left + r.width / 2;
+  });
+  if (after) gallery.insertBefore(dragEl, after); else gallery.appendChild(dragEl);
+});
 </script>
 </body></html>"""
 
@@ -268,15 +370,25 @@ class SketchHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path, _, query = self.path.partition("?")
-        if path != "/sketch":
-            return self._send(404, '{"error": "not found"}')
+        if path == "/sketch":                # single Community drop
+            return self._do_build(query, "community")
+        if path == "/create":                # one level of a Create-mode set
+            return self._do_build(query, "create")
+        if path == "/order":                 # persist the Create-mode play order
+            return self._do_order()
+        return self._send(404, '{"error": "not found"}')
+
+    def _do_build(self, query, prefix):
+        """Draw -> VLM -> repair -> write scenes/<prefix>_NNN.tscn. Shared by the
+        Community and Create flows; only the name prefix differs."""
         biome = parse_qs(query).get("biome", ["GrassLand"])[0]
         png = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if not png.startswith(b"\x89PNG"):
             return self._send(400, json.dumps({"ok": False, "error": "not a PNG"}))
         # ponytail: single-user LAN demo — no lock around next_name; add one if
         # two people ever draw at once.
-        name = next_name()
+        name = next_name(prefix=prefix)
+        os.makedirs(INBOX, exist_ok=True)
         with open(os.path.join(INBOX, name + ".png"), "wb") as f:
             f.write(png)   # kept even if the VLM fails: free dataset growth
         try:
@@ -292,6 +404,24 @@ class SketchHandler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(
                 {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}))
         self._send(200, json.dumps({"ok": True, "name": name}))
+
+    def _do_order(self):
+        """Body = {"levels": ["create_002", "create_000", ...]} in the order the
+        user arranged them. Writes scenes/creation.json, the ordered playlist the
+        game's Create chip plays. Only existing create_NNN levels are kept, so a
+        stale or malformed name can't break the game."""
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            names = json.loads(self.rfile.read(length) or b"{}").get("levels", [])
+        except (ValueError, AttributeError):
+            return self._send(400, json.dumps({"ok": False, "error": "bad JSON"}))
+        playlist = ["res://scenes/%s.tscn" % nm for nm in names
+                    if isinstance(nm, str) and re.fullmatch(r"create_\d+", nm)
+                    and os.path.exists(os.path.join(SCENES, nm + ".tscn"))]
+        os.makedirs(SCENES, exist_ok=True)
+        with open(os.path.join(SCENES, "creation.json"), "w") as f:
+            json.dump({"playlist": playlist}, f, indent=1)
+        self._send(200, json.dumps({"ok": True, "count": len(playlist)}))
 
 
 def main():

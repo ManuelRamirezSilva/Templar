@@ -15,6 +15,8 @@ func _ready() -> void:
 	var entries := [["Play", _on_play]]
 	if not _community_levels().is_empty():
 		entries.append(["Community", _on_community])
+	if not _creation_levels().is_empty():
+		entries.append(["Create", _on_create])
 	entries.append_array([["Settings", _on_settings], ["Quit", _on_quit]])
 	for entry in entries:
 		var b := Ui.chip_button(entry[0])
@@ -63,4 +65,26 @@ func _community_levels() -> Array[String]:
 
 func _on_community() -> void:
 	Game.queued_levels = _community_levels()
+	get_tree().change_scene_to_file("res://scenes/select.tscn")
+
+
+func _creation_levels() -> Array[String]:
+	# Create-mode playlist authored on the sketch server (scenes/creation.json).
+	# The play order IS the array order the user arranged by drag-drop; exit doors
+	# chain through it. Only levels that still exist are kept.
+	var found: Array[String] = []
+	if not FileAccess.file_exists("res://scenes/creation.json"):
+		return found
+	var data: Variant = JSON.parse_string(
+		FileAccess.get_file_as_string("res://scenes/creation.json"))
+	if typeof(data) != TYPE_DICTIONARY:
+		return found
+	for p in data.get("playlist", []):
+		if typeof(p) == TYPE_STRING and ResourceLoader.exists(p):
+			found.append(p as String)
+	return found
+
+
+func _on_create() -> void:
+	Game.queued_levels = _creation_levels()
 	get_tree().change_scene_to_file("res://scenes/select.tscn")
