@@ -14,7 +14,7 @@ client = OpenAI(
 image_url = image_to_data_url("/home/alumno1/tp-final-vision-avanzada/boceto.png")
 
 response = client.chat.completions.create(
-    model="your-model-name",
+    model="Qwen2.5-VL-7B-Instruct",
     messages=[
         {
             "role": "user",
