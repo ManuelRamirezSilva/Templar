@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const GRAVITY := 1400.0
 const PROJECTILE := preload("res://scenes/projectile.tscn")
+const COIN := preload("res://scenes/coin.tscn")
 
 # a key of Roster.ENEMIES — pick per instance in the editor inspector
 @export var kind := "slime"
@@ -203,6 +204,13 @@ func die() -> void:
 	dead = true
 	bar.visible = false
 	damage_area.monitoring = false
+	# every kill drops a coin (deferred: die() runs inside a physics signal,
+	# and adding an Area2D during signal flushing is blocked)
+	var c := COIN.instantiate()
+	# enemy origin = feet; lift by half the coin sprite (16x16 at scale 2)
+	# so it rests on the floor instead of sinking halfway in
+	c.position = position + Vector2(0, -16)
+	get_parent().add_child.call_deferred(c)
 	sprite.play("death")
 	await sprite.animation_finished
 	queue_free()

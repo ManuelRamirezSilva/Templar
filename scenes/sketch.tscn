@@ -1,0 +1,42 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/sketch.gd" id="1"]
+
+[node name="Sketch" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Bg" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.13, 0.13, 0.13, 1)
+
+[node name="VBox" type="VBoxContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Bar" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+
+[node name="Center" type="CenterContainer" parent="VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Canvas" type="SubViewportContainer" parent="VBox/Center"]
+layout_mode = 2
+custom_minimum_size = Vector2(1024, 576)
+
+[node name="View" type="SubViewport" parent="VBox/Center/Canvas"]
+size = Vector2i(1024, 576)
+render_target_update_mode = 4
+
+[node name="Paper" type="ColorRect" parent="VBox/Center/Canvas/View"]
+offset_right = 1024.0
+offset_bottom = 576.0
+color = Color(1, 1, 1, 1)
+
+[node name="Strokes" type="Node2D" parent="VBox/Center/Canvas/View"]

@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Terrain/Dungeon_Terrain_47Tiles.png" id="terrain_tex"]
 [ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Terrain/Dungeon_Terrain_ExtraTiles.png" id="extra_tex"]
@@ -9,16 +9,14 @@
 [ext_resource type="PackedScene" path="res://scenes/water.tscn" id="water"]
 [ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Door1.png" id="entry1"]
 [ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Door2.png" id="entry2"]
+[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Jar2.png" id="t_jar2"]
+[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Debris1.png" id="t_debris1"]
+[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_RibCage.png" id="t_ribcage"]
 [ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Debris2.png" id="t_debris2"]
+[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Jar1.png" id="t_jar1"]
+[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Skull.png" id="t_skull"]
 [ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Coffin1.png" id="t_coffin1"]
 [ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_OldSword1.png" id="t_sword"]
-[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Jar2.png" id="t_jar2"]
-[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Jar1.png" id="t_jar1"]
-[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Bone.png" id="t_bone"]
-[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_RibCage.png" id="t_ribcage"]
-[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Skull.png" id="t_skull"]
-[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Debris1.png" id="t_debris1"]
-[ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_Coffin2.png" id="t_coffin2"]
 [ext_resource type="PackedScene" path="res://scenes/chest.tscn" id="i_chest"]
 [ext_resource type="PackedScene" path="res://scenes/coin.tscn" id="i_coin"]
 
@@ -145,156 +143,153 @@ sources/1 = SubResource("atlas1")
 [node name="WaterBody" type="ColorRect" parent="."]
 z_index = -4
 offset_left = -400.0
-offset_top = 960.0
+offset_top = 1008.0
 offset_right = 2272.0
-offset_bottom = 2960.0
+offset_bottom = 3008.0
 color = Color(0.1, 0.34, 0.55, 0.65)
 
 [node name="Water" parent="." instance=ExtResource("water")]
 z_index = -3
-position = Vector2(-400.0, 936.0)
+position = Vector2(-400.0, 984.0)
 width_px = 2672.0
 
 [node name="Terrain" type="TileMapLayer" parent="."]
 texture_filter = 1
 scale = Vector2(3, 3)
-tile_map_data = PackedByteArray("AAAAAAoAAAAAAAAAAAABAAoAAAABAAAAAAACAAoAAAABAAAAAAADAAoAAAACAAAAAAAQAAoAAAAAAAAAAAARAAoAAAABAAAAAAASAAoAAAACAAAAAAAAAAsAAAAAAAIAAAABAAsAAAABAAIAAAACAAsAAAABAAIAAAADAAsAAAACAAIAAAAQAAsAAAAAAAEAAAARAAsAAAABAAEAAAASAAsAAAACAAEAAAAZAAsAAAAAAAAAAAAaAAsAAAABAAAAAAAbAAsAAAABAAAAAAAcAAsAAAABAAAAAAAdAAsAAAACAAAAAAAEAAwAAAAAAAAAAAAFAAwAAAABAAAAAAAGAAwAAAABAAAAAAAHAAwAAAACAAAAAAALAAwAAAAAAAAAAAAMAAwAAAABAAAAAAANAAwAAAACAAAAAAAQAAwAAAAAAAEAAAARAAwAAAABAAEAAAASAAwAAAACAAEAAAAZAAwAAAAAAAIAAAAaAAwAAAABAAIAAAAbAAwAAAABAAIAAAAcAAwAAAABAAIAAAAdAAwAAAACAAIAAAAEAA0AAAAAAAEAAAAFAA0AAAAGAAIAAAAGAA0AAAABAAIAAAAHAA0AAAACAAIAAAALAA0AAAAAAAIAAAAMAA0AAAABAAIAAAANAA0AAAACAAIAAAAQAA0AAAAAAAIAAAARAA0AAAABAAIAAAASAA0AAAACAAIAAAAgAA0AAAAAAAAAAAAhAA0AAAABAAAAAAAiAA0AAAABAAAAAAAjAA0AAAACAAAAAAACAA4AAAAAAAAAAAADAA4AAAABAAAAAAAEAA4AAAAFAAEAAAAFAA4AAAACAAEAAAAVAA4AAAAAAAAAAAAWAA4AAAABAAAAAAAXAA4AAAABAAAAAAAYAA4AAAABAAAAAAAZAA4AAAACAAAAAAAgAA4AAAAAAAIAAAAhAA4AAAABAAIAAAAiAA4AAAABAAIAAAAjAA4AAAACAAIAAAACAA8AAAAAAAIAAAADAA8AAAAFAAIAAAAEAA8AAAABAAEAAAAFAA8AAAACAAEAAAAVAA8AAAAAAAIAAAAWAA8AAAABAAIAAAAXAA8AAAABAAIAAAAYAA8AAAABAAIAAAAZAA8AAAACAAIAAAADABAAAAAAAAEAAAAEABAAAAABAAEAAAAFABAAAAAGAAEAAAAGABAAAAABAAAAAAAHABAAAAACAAAAAAAKABAAAAAAAAAAAAALABAAAAABAAAAAAAMABAAAAABAAAAAAANABAAAAABAAAAAAAOABAAAAABAAAAAAAPABAAAAABAAAAAAAQABAAAAABAAAAAAARABAAAAABAAAAAAASABAAAAABAAAAAAATABAAAAACAAAAAAAbABAAAAAAAAAAAAAcABAAAAABAAAAAAAdABAAAAABAAAAAAAeABAAAAACAAAAAAAiABAAAAAAAAAAAAAjABAAAAABAAAAAAAkABAAAAABAAAAAAAlABAAAAABAAAAAAAmABAAAAACAAAAAAADABEAAAAAAAEAAAAEABEAAAABAAEAAAAFABEAAAABAAEAAAAGABEAAAAGAAIAAAAHABEAAAACAAIAAAAKABEAAAAAAAEAAAALABEAAAABAAEAAAAMABEAAAABAAEAAAANABEAAAABAAEAAAAOABEAAAABAAEAAAAPABEAAAABAAEAAAAQABEAAAABAAEAAAARABEAAAABAAEAAAASABEAAAABAAEAAAATABEAAAACAAEAAAAbABEAAAAAAAEAAAAcABEAAAABAAEAAAAdABEAAAAGAAIAAAAeABEAAAACAAIAAAAiABEAAAAAAAEAAAAjABEAAAABAAEAAAAkABEAAAABAAEAAAAlABEAAAABAAEAAAAmABEAAAACAAEAAAAAABIAAAAAAAAAAAABABIAAAABAAAAAAACABIAAAABAAAAAAADABIAAAAFAAEAAAAEABIAAAABAAEAAAAFABIAAAABAAEAAAAGABIAAAACAAEAAAAKABIAAAAAAAEAAAALABIAAAABAAEAAAAMABIAAAABAAEAAAANABIAAAABAAEAAAAOABIAAAABAAEAAAAPABIAAAABAAEAAAAQABIAAAABAAEAAAARABIAAAABAAEAAAASABIAAAABAAEAAAATABIAAAACAAEAAAAXABIAAAAAAAAAAAAYABIAAAABAAAAAAAZABIAAAABAAAAAAAaABIAAAABAAAAAAAbABIAAAAFAAEAAAAcABIAAAABAAEAAAAdABIAAAACAAEAAAAiABIAAAAAAAEAAAAjABIAAAABAAEAAAAkABIAAAABAAEAAAAlABIAAAABAAEAAAAmABIAAAACAAEAAAAAABMAAAAAAAIAAAABABMAAAABAAIAAAACABMAAAABAAIAAAADABMAAAABAAIAAAAEABMAAAABAAIAAAAFABMAAAABAAIAAAAGABMAAAACAAIAAAAKABMAAAAAAAIAAAALABMAAAABAAIAAAAMABMAAAABAAIAAAANABMAAAABAAIAAAAOABMAAAABAAIAAAAPABMAAAABAAIAAAAQABMAAAABAAIAAAARABMAAAABAAIAAAASABMAAAABAAIAAAATABMAAAACAAIAAAAXABMAAAAAAAIAAAAYABMAAAABAAIAAAAZABMAAAABAAIAAAAaABMAAAABAAIAAAAbABMAAAABAAIAAAAcABMAAAABAAIAAAAdABMAAAACAAIAAAAiABMAAAAAAAIAAAAjABMAAAABAAIAAAAkABMAAAABAAIAAAAlABMAAAABAAIAAAAmABMAAAACAAIAAAA=")
+tile_map_data = PackedByteArray("AAAEAAoAAAAAAAAAAAAFAAoAAAABAAAAAAAGAAoAAAACAAAAAAAdAAoAAAAAAAAAAAAeAAoAAAABAAAAAAAfAAoAAAACAAAAAAAEAAsAAAAAAAIAAAAFAAsAAAABAAIAAAAGAAsAAAACAAIAAAAKAAsAAAAAAAAAAAALAAsAAAABAAAAAAAMAAsAAAABAAAAAAANAAsAAAABAAAAAAAOAAsAAAABAAAAAAAPAAsAAAABAAAAAAAQAAsAAAABAAAAAAARAAsAAAABAAAAAAASAAsAAAACAAAAAAAdAAsAAAAAAAEAAAAeAAsAAAABAAEAAAAfAAsAAAACAAEAAAAKAAwAAAAAAAEAAAALAAwAAAABAAEAAAAMAAwAAAABAAEAAAANAAwAAAAGAAIAAAAOAAwAAAABAAIAAAAPAAwAAAABAAIAAAAQAAwAAAABAAIAAAARAAwAAAABAAIAAAASAAwAAAACAAIAAAAUAAwAAAAAAAAAAAAVAAwAAAABAAAAAAAWAAwAAAABAAAAAAAXAAwAAAACAAAAAAAZAAwAAAAAAAAAAAAaAAwAAAABAAAAAAAbAAwAAAACAAAAAAAdAAwAAAAAAAEAAAAeAAwAAAABAAEAAAAfAAwAAAAGAAEAAAAgAAwAAAABAAAAAAAhAAwAAAACAAAAAAACAA0AAAAAAAAAAAADAA0AAAABAAAAAAAEAA0AAAABAAAAAAAFAA0AAAABAAAAAAAGAA0AAAABAAAAAAAHAA0AAAABAAAAAAAIAA0AAAABAAAAAAAJAA0AAAABAAAAAAAKAA0AAAAFAAEAAAALAA0AAAABAAEAAAAMAA0AAAABAAEAAAANAA0AAAACAAEAAAAUAA0AAAAAAAIAAAAVAA0AAAAFAAIAAAAWAA0AAAABAAEAAAAXAA0AAAACAAEAAAAZAA0AAAAEAAIAAAAaAA0AAAABAAIAAAAbAA0AAAACAAIAAAAdAA0AAAAAAAIAAAAeAA0AAAAFAAIAAAAfAA0AAAABAAEAAAAgAA0AAAAGAAIAAAAhAA0AAAACAAIAAAACAA4AAAAAAAEAAAADAA4AAAABAAEAAAAEAA4AAAABAAEAAAAFAA4AAAABAAEAAAAGAA4AAAAGAAIAAAAHAA4AAAABAAIAAAAIAA4AAAABAAIAAAAJAA4AAAABAAIAAAAKAA4AAAABAAIAAAALAA4AAAABAAIAAAAMAA4AAAABAAIAAAANAA4AAAACAAIAAAAVAA4AAAAAAAEAAAAWAA4AAAABAAEAAAAXAA4AAAAGAAEAAAAYAA4AAAABAAAAAAAZAA4AAAAHAAEAAAAeAA4AAAAAAAEAAAAfAA4AAAABAAEAAAAgAA4AAAACAAEAAAABAA8AAAAAAAAAAAACAA8AAAAFAAEAAAADAA8AAAABAAEAAAAEAA8AAAABAAEAAAAFAA8AAAABAAEAAAAGAA8AAAACAAEAAAAVAA8AAAAAAAIAAAAWAA8AAAABAAIAAAAXAA8AAAABAAIAAAAYAA8AAAABAAIAAAAZAA8AAAACAAIAAAAeAA8AAAAEAAIAAAAfAA8AAAABAAIAAAAgAA8AAAACAAIAAAABABAAAAAAAAIAAAACABAAAAABAAIAAAADABAAAAABAAIAAAAEABAAAAABAAIAAAAFABAAAAABAAIAAAAGABAAAAACAAIAAAAPABAAAAAAAAAAAAAQABAAAAABAAAAAAARABAAAAABAAAAAAASABAAAAABAAAAAAATABAAAAABAAAAAAAUABAAAAACAAAAAAAaABAAAAAAAAAAAAAbABAAAAABAAAAAAAcABAAAAABAAAAAAAdABAAAAABAAAAAAAeABAAAAAHAAEAAAAIABEAAAAAAAAAAAAJABEAAAABAAAAAAAKABEAAAABAAAAAAALABEAAAABAAAAAAAMABEAAAACAAAAAAAPABEAAAAAAAIAAAAQABEAAAAFAAIAAAARABEAAAABAAEAAAASABEAAAABAAEAAAATABEAAAABAAEAAAAUABEAAAACAAEAAAAaABEAAAAAAAEAAAAbABEAAAABAAEAAAAcABEAAAABAAEAAAAdABEAAAABAAEAAAAeABEAAAACAAEAAAAjABEAAAAAAAAAAAAkABEAAAABAAAAAAAlABEAAAABAAAAAAAmABEAAAACAAAAAAAAABIAAAAAAAAAAAABABIAAAABAAAAAAACABIAAAABAAAAAAADABIAAAABAAAAAAAEABIAAAACAAAAAAAIABIAAAAAAAEAAAAJABIAAAABAAEAAAAKABIAAAABAAEAAAALABIAAAABAAEAAAAMABIAAAACAAEAAAAQABIAAAAAAAEAAAARABIAAAABAAEAAAASABIAAAABAAEAAAATABIAAAABAAEAAAAUABIAAAAGAAEAAAAVABIAAAABAAAAAAAWABIAAAACAAAAAAAaABIAAAAAAAEAAAAbABIAAAABAAEAAAAcABIAAAABAAEAAAAdABIAAAABAAEAAAAeABIAAAACAAEAAAAjABIAAAAAAAEAAAAkABIAAAABAAEAAAAlABIAAAABAAEAAAAmABIAAAACAAEAAAAAABMAAAAAAAEAAAABABMAAAABAAEAAAACABMAAAABAAEAAAADABMAAAABAAEAAAAEABMAAAACAAEAAAAIABMAAAAAAAEAAAAJABMAAAABAAEAAAAKABMAAAABAAEAAAALABMAAAABAAEAAAAMABMAAAACAAEAAAAQABMAAAAAAAEAAAARABMAAAABAAEAAAASABMAAAABAAEAAAATABMAAAABAAEAAAAUABMAAAABAAEAAAAVABMAAAABAAEAAAAWABMAAAACAAEAAAAaABMAAAAAAAEAAAAbABMAAAABAAEAAAAcABMAAAABAAEAAAAdABMAAAABAAEAAAAeABMAAAACAAEAAAAjABMAAAAAAAEAAAAkABMAAAABAAEAAAAlABMAAAABAAEAAAAmABMAAAACAAEAAAAAABQAAAAAAAIAAAABABQAAAABAAIAAAACABQAAAABAAIAAAADABQAAAABAAIAAAAEABQAAAACAAIAAAAIABQAAAAAAAIAAAAJABQAAAABAAIAAAAKABQAAAABAAIAAAALABQAAAABAAIAAAAMABQAAAACAAIAAAAQABQAAAAAAAIAAAARABQAAAABAAIAAAASABQAAAABAAIAAAATABQAAAABAAIAAAAUABQAAAABAAIAAAAVABQAAAABAAIAAAAWABQAAAACAAIAAAAaABQAAAAAAAIAAAAbABQAAAABAAIAAAAcABQAAAABAAIAAAAdABQAAAABAAIAAAAeABQAAAACAAIAAAAjABQAAAAAAAIAAAAkABQAAAABAAIAAAAlABQAAAABAAIAAAAmABQAAAACAAIAAAA=")
 tile_set = SubResource("tileset")
 
 [node name="Props" type="Node2D" parent="."]
 z_index = -1
 
-[node name="Debris20" type="Sprite2D" parent="Props"]
+[node name="Jar20" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(216.0, 552.0)
-texture = ExtResource("t_debris2")
-[node name="Coffin11" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(360.0, 552.0)
-texture = ExtResource("t_coffin1")
-[node name="Sword2" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(504.0, 744.0)
-texture = ExtResource("t_sword")
-[node name="Jar23" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(648.0, 552.0)
+position = Vector2(72.0, 696.0)
 texture = ExtResource("t_jar2")
-[node name="Coffin14" type="Sprite2D" parent="Props"]
+[node name="Debris11" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(696.0, 744.0)
-texture = ExtResource("t_coffin1")
-[node name="Jar15" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(744.0, 744.0)
-texture = ExtResource("t_jar1")
-[node name="Bone6" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(888.0, 456.0)
-texture = ExtResource("t_bone")
-[node name="Ribcage7" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(936.0, 744.0)
-texture = ExtResource("t_ribcage")
-[node name="Debris28" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(1032.0, 648.0)
-texture = ExtResource("t_debris2")
-[node name="Coffin19" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(1080.0, 648.0)
-texture = ExtResource("t_coffin1")
-[node name="Debris210" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(1224.0, 504.0)
-texture = ExtResource("t_debris2")
-[node name="Jar211" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(1368.0, 504.0)
-texture = ExtResource("t_jar2")
-[node name="Skull12" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(1464.0, 744.0)
-texture = ExtResource("t_skull")
-[node name="Debris113" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(1560.0, 600.0)
+position = Vector2(120.0, 600.0)
 texture = ExtResource("t_debris1")
-[node name="Debris214" type="Sprite2D" parent="Props"]
+[node name="Debris12" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(1608.0, 600.0)
+position = Vector2(360.0, 600.0)
+texture = ExtResource("t_debris1")
+[node name="Ribcage3" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(408.0, 600.0)
+texture = ExtResource("t_ribcage")
+[node name="Ribcage4" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(456.0, 600.0)
+texture = ExtResource("t_ribcage")
+[node name="Debris25" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(600.0, 504.0)
 texture = ExtResource("t_debris2")
-[node name="Coffin215" type="Sprite2D" parent="Props"]
+[node name="Debris26" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(1752.0, 744.0)
-texture = ExtResource("t_coffin2")
+position = Vector2(648.0, 504.0)
+texture = ExtResource("t_debris2")
+[node name="Jar17" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(696.0, 504.0)
+texture = ExtResource("t_jar1")
+[node name="Skull8" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(792.0, 504.0)
+texture = ExtResource("t_skull")
+[node name="Skull9" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(888.0, 504.0)
+texture = ExtResource("t_skull")
+[node name="Skull10" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1032.0, 552.0)
+texture = ExtResource("t_skull")
+[node name="Coffin111" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1128.0, 552.0)
+texture = ExtResource("t_coffin1")
+[node name="Sword12" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1224.0, 552.0)
+texture = ExtResource("t_sword")
+[node name="Ribcage13" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1320.0, 552.0)
+texture = ExtResource("t_ribcage")
+[node name="Coffin114" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1560.0, 552.0)
+texture = ExtResource("t_coffin1")
+[node name="Jar215" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1704.0, 792.0)
+texture = ExtResource("t_jar2")
+[node name="Ribcage16" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1800.0, 792.0)
+texture = ExtResource("t_ribcage")
 
 [node name="Items" type="Node2D" parent="."]
 
 [node name="Chest0" parent="Items" instance=ExtResource("i_chest")]
-position = Vector2(72.0, 456.0)
+position = Vector2(216.0, 456.0)
 [node name="Coin1" parent="Items" instance=ExtResource("i_coin")]
-position = Vector2(120.0, 456.0)
+position = Vector2(264.0, 456.0)
 [node name="Coin2" parent="Items" instance=ExtResource("i_coin")]
-position = Vector2(168.0, 456.0)
+position = Vector2(312.0, 456.0)
 [node name="Coin3" parent="Items" instance=ExtResource("i_coin")]
-position = Vector2(792.0, 456.0)
+position = Vector2(504.0, 504.0)
 [node name="Coin4" parent="Items" instance=ExtResource("i_coin")]
-position = Vector2(840.0, 456.0)
+position = Vector2(1416.0, 456.0)
+[node name="Coin5" parent="Items" instance=ExtResource("i_coin")]
+position = Vector2(1464.0, 456.0)
+[node name="Coin6" parent="Items" instance=ExtResource("i_coin")]
+position = Vector2(1512.0, 456.0)
 
 [node name="Player" parent="." instance=ExtResource("player")]
 position = Vector2(24.0, 840.0)
 z_index = 5
 
 [node name="Camera2D" parent="Player"]
-limit_bottom = 910
+limit_bottom = 960
 
 [node name="Enemy0" parent="." instance=ExtResource("enemy")]
-position = Vector2(648.0, 744.0)
-kind = "armored_skeleton"
-[node name="Enemy1" parent="." instance=ExtResource("enemy")]
-position = Vector2(888.0, 744.0)
+position = Vector2(168.0, 600.0)
 kind = "greatsword_skeleton"
+[node name="Enemy1" parent="." instance=ExtResource("enemy")]
+position = Vector2(456.0, 600.0)
+kind = "skeleton_archer"
 [node name="Enemy2" parent="." instance=ExtResource("enemy")]
-position = Vector2(1128.0, 840.0)
+position = Vector2(600.0, 504.0)
 kind = "armored_skeleton"
 [node name="Enemy3" parent="." instance=ExtResource("enemy")]
-position = Vector2(1176.0, 648.0)
-kind = "greatsword_skeleton"
+position = Vector2(984.0, 744.0)
+kind = "skeleton_archer"
 [node name="Enemy4" parent="." instance=ExtResource("enemy")]
-position = Vector2(1224.0, 504.0)
-kind = "greatsword_skeleton"
+position = Vector2(1320.0, 744.0)
+kind = "skeleton"
 [node name="Enemy5" parent="." instance=ExtResource("enemy")]
-position = Vector2(1224.0, 840.0)
+position = Vector2(1752.0, 792.0)
 kind = "skeleton"
-[node name="Enemy6" parent="." instance=ExtResource("enemy")]
-position = Vector2(1320.0, 504.0)
-kind = "skeleton_archer"
-[node name="Enemy7" parent="." instance=ExtResource("enemy")]
-position = Vector2(1704.0, 600.0)
-kind = "greatsword_skeleton"
-[node name="Enemy8" parent="." instance=ExtResource("enemy")]
-position = Vector2(1704.0, 744.0)
-kind = "skeleton"
-[node name="Enemy9" parent="." instance=ExtResource("enemy")]
-position = Vector2(1752.0, 744.0)
-kind = "skeleton_archer"
 
 [node name="SaveDoor" parent="." instance=ExtResource("door")]
 position = Vector2(24.0, 816.0)
@@ -302,7 +297,7 @@ door_texture = ExtResource("entry1")
 target_scene = ""
 
 [node name="ExitDoor" parent="." instance=ExtResource("door")]
-position = Vector2(1848.0, 720.0)
+position = Vector2(1848.0, 768.0)
 door_texture = ExtResource("entry2")
 target_scene = ""
 next_door = true

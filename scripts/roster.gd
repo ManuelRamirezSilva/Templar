@@ -20,23 +20,28 @@ const PRIEST_BOLT := {
 # player fields: dir, speed, hp, combo (1-3), block, ranged
 # optional: tips (melee hitbox reach in world px per combo step — measured as
 # the farthest weapon pixel of each attack sheet at sprite scale 3, made
-# non-decreasing so a combo never shrinks), damage (base, default 1), projectile
+# non-decreasing so a combo never shrinks), backs (reach BEHIND the character
+# per combo step, same measurement, only where the swing visibly sweeps past
+# the idle silhouette — the hitbox covers [-back, tip] on those steps),
+# damage (base, default 1), projectile
 const PLAYERS := {
 	"knight": {"dir": CHARS + "/Knight/Knight", "speed": 330.0, "hp": 3,
-		"combo": 3, "block": true, "ranged": false, "tips": [60.0, 81.0, 123.0]},
+		"combo": 3, "block": true, "ranged": false, "tips": [60.0, 81.0, 123.0],
+		"backs": [0.0, 51.0, 48.0]},
 	"templar": {"dir": CHARS + "/Knight Templar/Knight Templar", "speed": 320.0,
 		"hp": 4, "combo": 3, "block": true, "ranged": false,
-		"tips": [84.0, 84.0, 84.0]},
+		"tips": [84.0, 84.0, 84.0], "backs": [0.0, 33.0, 36.0]},
 	"swordsman": {"dir": CHARS + "/Swordsman/Swordsman", "speed": 380.0, "hp": 2,
 		"combo": 3, "block": false, "ranged": false, "tips": [87.0, 132.0, 132.0]},
 	"soldier": {"dir": CHARS + "/Soldier/Soldier", "speed": 340.0, "hp": 3,
-		"combo": 3, "block": false, "ranged": false, "tips": [57.0, 57.0, 78.0]},
+		"combo": 3, "block": false, "ranged": false, "tips": [57.0, 57.0, 78.0],
+		"backs": [42.0, 0.0, 0.0]},
 	"lancer": {"dir": CHARS + "/Lancer/Lancer", "speed": 330.0, "hp": 3,
 		"combo": 3, "block": false, "ranged": false,
 		"tips": [117.0, 117.0, 117.0]},
 	"axeman": {"dir": CHARS + "/Armored Axeman/Armored Axeman", "speed": 260.0,
 		"hp": 4, "combo": 3, "block": false, "ranged": false, "damage": 2,
-		"tips": [78.0, 81.0, 135.0]},
+		"tips": [78.0, 81.0, 135.0], "backs": [45.0, 66.0, 51.0]},
 	"archer": {"dir": CHARS + "/Archer/Archer", "speed": 360.0, "hp": 2,
 		"combo": 1, "block": false, "ranged": true, "projectile": ARROW},
 	"wizard": {"dir": CHARS + "/Wizard/Wizard", "speed": 300.0, "hp": 2,

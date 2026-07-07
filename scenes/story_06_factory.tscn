@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/environment/Factory/Terrain/Factory_Terrain_47Tiles.png" id="terrain_tex"]
 [ext_resource type="Texture2D" path="res://assets/environment/Factory/Terrain/Factory_Terrain_ExtraTiles.png" id="extra_tex"]
@@ -11,9 +11,10 @@
 [ext_resource type="Texture2D" path="res://assets/environment/Dungeon/Props/Dungeon_BigDoor.png" id="entry2"]
 [ext_resource type="Texture2D" path="res://assets/environment/Factory/Props/Factory_BigPipe_StopDown.png" id="t_cap_down"]
 [ext_resource type="Texture2D" path="res://assets/environment/Factory/Props/Factory_BigPipe_StopRight.png" id="t_cap_right"]
-[ext_resource type="Texture2D" path="res://assets/environment/Factory/Props/Factory_BigPipe_StraightHorizontal.png" id="t_pipe_h"]
+[ext_resource type="Texture2D" path="res://assets/environment/Factory/Props/Factory_BigPipe_ValveHorizontal.png" id="t_valve"]
 [ext_resource type="Texture2D" path="res://assets/environment/Factory/Props/Factory_BigPipe_3wayUp.png" id="t_tee_up"]
 [ext_resource type="Texture2D" path="res://assets/environment/Factory/Props/Factory_BigPipe_StopLeft.png" id="t_cap_left"]
+[ext_resource type="Texture2D" path="res://assets/environment/Factory/Props/Factory_BigPipe_StraightHorizontal.png" id="t_pipe_h"]
 [ext_resource type="PackedScene" path="res://scenes/chest.tscn" id="i_chest"]
 
 [sub_resource type="TileSetAtlasSource" id="atlas0"]
@@ -140,7 +141,7 @@ sources/1 = SubResource("atlas1")
 [node name="Terrain" type="TileMapLayer" parent="."]
 texture_filter = 1
 scale = Vector2(3, 3)
-tile_map_data = PackedByteArray("AAAQAAoAAAAAAAAAAAARAAoAAAABAAAAAAASAAoAAAABAAAAAAATAAoAAAACAAAAAAAQAAsAAAAAAAIAAAARAAsAAAABAAIAAAASAAsAAAABAAIAAAATAAsAAAACAAIAAAAeAAsAAAAAAAAAAAAfAAsAAAABAAAAAAAgAAsAAAABAAAAAAAhAAsAAAABAAAAAAAiAAsAAAABAAAAAAAjAAsAAAABAAAAAAAkAAsAAAABAAAAAAAlAAsAAAABAAAAAAAmAAsAAAACAAAAAAAeAAwAAAAAAAIAAAAfAAwAAAABAAIAAAAgAAwAAAABAAIAAAAhAAwAAAABAAIAAAAiAAwAAAABAAIAAAAjAAwAAAABAAIAAAAkAAwAAAABAAIAAAAlAAwAAAABAAIAAAAmAAwAAAACAAIAAAAAABUAAAAAAAAAAAABABUAAAABAAAAAAACABUAAAABAAAAAAADABUAAAABAAAAAAAEABUAAAABAAAAAAAFABUAAAABAAAAAAAGABUAAAABAAAAAAAHABUAAAABAAAAAAAIABUAAAABAAAAAAAJABUAAAABAAAAAAAKABUAAAABAAAAAAALABUAAAABAAAAAAAMABUAAAABAAAAAAANABUAAAABAAAAAAAOABUAAAABAAAAAAAPABUAAAABAAAAAAAQABUAAAABAAAAAAARABUAAAABAAAAAAASABUAAAABAAAAAAATABUAAAABAAAAAAAUABUAAAABAAAAAAAVABUAAAABAAAAAAAWABUAAAABAAAAAAAXABUAAAABAAAAAAAYABUAAAABAAAAAAAZABUAAAABAAAAAAAaABUAAAABAAAAAAAbABUAAAABAAAAAAAcABUAAAABAAAAAAAdABUAAAABAAAAAAAeABUAAAABAAAAAAAfABUAAAABAAAAAAAgABUAAAABAAAAAAAhABUAAAABAAAAAAAiABUAAAABAAAAAAAjABUAAAABAAAAAAAkABUAAAABAAAAAAAlABUAAAABAAAAAAAmABUAAAABAAAAAAAnABUAAAABAAAAAAAoABUAAAACAAAAAAAAABYAAAAAAAIAAAABABYAAAABAAIAAAACABYAAAABAAIAAAADABYAAAABAAIAAAAEABYAAAABAAIAAAAFABYAAAABAAIAAAAGABYAAAABAAIAAAAHABYAAAABAAIAAAAIABYAAAABAAIAAAAJABYAAAABAAIAAAAKABYAAAABAAIAAAALABYAAAABAAIAAAAMABYAAAABAAIAAAANABYAAAABAAIAAAAOABYAAAABAAIAAAAPABYAAAABAAIAAAAQABYAAAABAAIAAAARABYAAAABAAIAAAASABYAAAABAAIAAAATABYAAAABAAIAAAAUABYAAAABAAIAAAAVABYAAAABAAIAAAAWABYAAAABAAIAAAAXABYAAAABAAIAAAAYABYAAAABAAIAAAAZABYAAAABAAIAAAAaABYAAAABAAIAAAAbABYAAAABAAIAAAAcABYAAAABAAIAAAAdABYAAAABAAIAAAAeABYAAAABAAIAAAAfABYAAAABAAIAAAAgABYAAAABAAIAAAAhABYAAAABAAIAAAAiABYAAAABAAIAAAAjABYAAAABAAIAAAAkABYAAAABAAIAAAAlABYAAAABAAIAAAAmABYAAAABAAIAAAAnABYAAAABAAIAAAAoABYAAAACAAIAAAA=")
+tile_map_data = PackedByteArray("AAAYAAUAAAAAAAAAAAAZAAUAAAABAAAAAAAaAAUAAAABAAAAAAAbAAUAAAABAAAAAAAcAAUAAAABAAAAAAAdAAUAAAACAAAAAAAYAAYAAAAAAAIAAAAZAAYAAAABAAIAAAAaAAYAAAABAAIAAAAbAAYAAAABAAIAAAAcAAYAAAABAAIAAAAdAAYAAAACAAIAAAAHAA8AAAAAAAAAAAAIAA8AAAABAAAAAAAJAA8AAAABAAAAAAAKAA8AAAABAAAAAAALAA8AAAABAAAAAAAMAA8AAAACAAAAAAAHABAAAAAAAAIAAAAIABAAAAABAAIAAAAJABAAAAABAAIAAAAKABAAAAABAAIAAAALABAAAAABAAIAAAAMABAAAAACAAIAAAAAABQAAAAAAAAAAAABABQAAAABAAAAAAACABQAAAABAAAAAAADABQAAAABAAAAAAAEABQAAAABAAAAAAAFABQAAAABAAAAAAAGABQAAAABAAAAAAAHABQAAAABAAAAAAAIABQAAAABAAAAAAAJABQAAAABAAAAAAAKABQAAAABAAAAAAALABQAAAABAAAAAAAMABQAAAABAAAAAAANABQAAAABAAAAAAAOABQAAAABAAAAAAAPABQAAAABAAAAAAAQABQAAAABAAAAAAARABQAAAABAAAAAAASABQAAAABAAAAAAATABQAAAABAAAAAAAUABQAAAABAAAAAAAVABQAAAABAAAAAAAWABQAAAABAAAAAAAXABQAAAABAAAAAAAYABQAAAABAAAAAAAZABQAAAABAAAAAAAaABQAAAABAAAAAAAbABQAAAABAAAAAAAcABQAAAABAAAAAAAdABQAAAABAAAAAAAeABQAAAABAAAAAAAfABQAAAABAAAAAAAgABQAAAABAAAAAAAhABQAAAABAAAAAAAiABQAAAABAAAAAAAjABQAAAABAAAAAAAkABQAAAABAAAAAAAlABQAAAABAAAAAAAmABQAAAABAAAAAAAnABQAAAABAAAAAAAoABQAAAACAAAAAAAAABUAAAAAAAEAAAABABUAAAABAAEAAAACABUAAAABAAEAAAADABUAAAABAAEAAAAEABUAAAABAAEAAAAFABUAAAABAAEAAAAGABUAAAABAAEAAAAHABUAAAABAAEAAAAIABUAAAABAAEAAAAJABUAAAABAAEAAAAKABUAAAABAAEAAAALABUAAAABAAEAAAAMABUAAAABAAEAAAANABUAAAABAAEAAAAOABUAAAABAAEAAAAPABUAAAABAAEAAAAQABUAAAABAAEAAAARABUAAAABAAEAAAASABUAAAABAAEAAAATABUAAAABAAEAAAAUABUAAAABAAEAAAAVABUAAAABAAEAAAAWABUAAAABAAEAAAAXABUAAAABAAEAAAAYABUAAAABAAEAAAAZABUAAAABAAEAAAAaABUAAAABAAEAAAAbABUAAAABAAEAAAAcABUAAAABAAEAAAAdABUAAAABAAEAAAAeABUAAAABAAEAAAAfABUAAAABAAEAAAAgABUAAAABAAEAAAAhABUAAAABAAEAAAAiABUAAAABAAEAAAAjABUAAAABAAEAAAAkABUAAAABAAEAAAAlABUAAAABAAEAAAAmABUAAAABAAEAAAAnABUAAAABAAEAAAAoABUAAAACAAEAAAAAABYAAAAAAAIAAAABABYAAAABAAIAAAACABYAAAABAAIAAAADABYAAAABAAIAAAAEABYAAAABAAIAAAAFABYAAAABAAIAAAAGABYAAAABAAIAAAAHABYAAAABAAIAAAAIABYAAAABAAIAAAAJABYAAAABAAIAAAAKABYAAAABAAIAAAALABYAAAABAAIAAAAMABYAAAABAAIAAAANABYAAAABAAIAAAAOABYAAAABAAIAAAAPABYAAAABAAIAAAAQABYAAAABAAIAAAARABYAAAABAAIAAAASABYAAAABAAIAAAATABYAAAABAAIAAAAUABYAAAABAAIAAAAVABYAAAABAAIAAAAWABYAAAABAAIAAAAXABYAAAABAAIAAAAYABYAAAABAAIAAAAZABYAAAABAAIAAAAaABYAAAABAAIAAAAbABYAAAABAAIAAAAcABYAAAABAAIAAAAdABYAAAABAAIAAAAeABYAAAABAAIAAAAfABYAAAABAAIAAAAgABYAAAABAAIAAAAhABYAAAABAAIAAAAiABYAAAABAAIAAAAjABYAAAABAAIAAAAkABYAAAABAAIAAAAlABYAAAABAAIAAAAmABYAAAABAAIAAAAnABYAAAABAAIAAAAoABYAAAACAAIAAAA=")
 tile_set = SubResource("tileset")
 
 [node name="Props" type="Node2D" parent="."]
@@ -149,91 +150,97 @@ z_index = -1
 [node name="Cap_down0" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(360.0, 936.0)
+position = Vector2(504.0, 648.0)
 texture = ExtResource("t_cap_down")
 [node name="Cap_right1" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(264.0, 984.0)
+position = Vector2(408.0, 696.0)
 texture = ExtResource("t_cap_right")
-[node name="Pipe_h2" type="Sprite2D" parent="Props"]
+[node name="Valve2" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(312.0, 984.0)
-texture = ExtResource("t_pipe_h")
+position = Vector2(456.0, 696.0)
+texture = ExtResource("t_valve")
 [node name="Tee_up3" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(360.0, 984.0)
+position = Vector2(504.0, 696.0)
 texture = ExtResource("t_tee_up")
 [node name="Cap_left4" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(408.0, 984.0)
+position = Vector2(552.0, 696.0)
+texture = ExtResource("t_cap_left")
+[node name="Cap_right5" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1272.0, 216.0)
+texture = ExtResource("t_cap_right")
+[node name="Pipe_h6" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1320.0, 216.0)
+texture = ExtResource("t_pipe_h")
+[node name="Cap_left7" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1368.0, 216.0)
 texture = ExtResource("t_cap_left")
 
 [node name="Items" type="Node2D" parent="."]
 
 [node name="Chest0" parent="Items" instance=ExtResource("i_chest")]
-position = Vector2(792.0, 456.0)
+position = Vector2(1176.0, 216.0)
 
 [node name="Player" parent="." instance=ExtResource("player")]
-position = Vector2(24.0, 984.0)
+position = Vector2(24.0, 936.0)
 z_index = 5
 
 [node name="Camera2D" parent="Player"]
-limit_bottom = 1054
+limit_bottom = 1056
 
 [node name="Enemy0" parent="." instance=ExtResource("enemy")]
-position = Vector2(312.0, 984.0)
+position = Vector2(216.0, 936.0)
 kind = "armored_orc"
 [node name="Enemy1" parent="." instance=ExtResource("enemy")]
-position = Vector2(408.0, 984.0)
-kind = "elite_orc"
+position = Vector2(504.0, 696.0)
+kind = "orc"
 [node name="Enemy2" parent="." instance=ExtResource("enemy")]
-position = Vector2(552.0, 984.0)
+position = Vector2(600.0, 936.0)
 kind = "elite_orc"
 [node name="Enemy3" parent="." instance=ExtResource("enemy")]
-position = Vector2(600.0, 984.0)
+position = Vector2(648.0, 936.0)
 kind = "armored_orc"
 [node name="Enemy4" parent="." instance=ExtResource("enemy")]
-position = Vector2(696.0, 984.0)
-kind = "elite_orc"
+position = Vector2(696.0, 936.0)
+kind = "orc"
 [node name="Enemy5" parent="." instance=ExtResource("enemy")]
-position = Vector2(888.0, 456.0)
-kind = "orc"
-[node name="Enemy6" parent="." instance=ExtResource("enemy")]
-position = Vector2(1224.0, 984.0)
-kind = "orc"
-[node name="Enemy7" parent="." instance=ExtResource("enemy")]
-position = Vector2(1320.0, 984.0)
+position = Vector2(792.0, 936.0)
 kind = "armored_orc"
-[node name="Enemy8" parent="." instance=ExtResource("enemy")]
-position = Vector2(1416.0, 984.0)
+[node name="Enemy6" parent="." instance=ExtResource("enemy")]
+position = Vector2(888.0, 936.0)
 kind = "elite_orc"
+[node name="Enemy7" parent="." instance=ExtResource("enemy")]
+position = Vector2(1128.0, 936.0)
+kind = "orc"
+[node name="Enemy8" parent="." instance=ExtResource("enemy")]
+position = Vector2(1368.0, 936.0)
+kind = "armored_orc"
 [node name="Enemy9" parent="." instance=ExtResource("enemy")]
-position = Vector2(1560.0, 504.0)
+position = Vector2(1416.0, 216.0)
 kind = "orc"
 [node name="Enemy10" parent="." instance=ExtResource("enemy")]
-position = Vector2(1752.0, 504.0)
-kind = "elite_orc"
-[node name="Enemy11" parent="." instance=ExtResource("enemy")]
-position = Vector2(1800.0, 504.0)
-kind = "armored_orc"
-[node name="Enemy12" parent="." instance=ExtResource("enemy")]
-position = Vector2(1848.0, 504.0)
+position = Vector2(1560.0, 936.0)
 kind = "orc"
-[node name="Enemy13" parent="." instance=ExtResource("enemy")]
-position = Vector2(1896.0, 984.0)
-kind = "armored_orc"
 
 [node name="SaveDoor" parent="." instance=ExtResource("door")]
-position = Vector2(24.0, 960.0)
+position = Vector2(24.0, 912.0)
 door_texture = ExtResource("entry1")
 target_scene = ""
 
 [node name="ExitDoor" parent="." instance=ExtResource("door")]
-position = Vector2(1944.0, 936.0)
+position = Vector2(1944.0, 888.0)
 door_texture = ExtResource("entry2")
 target_scene = ""
 next_door = true

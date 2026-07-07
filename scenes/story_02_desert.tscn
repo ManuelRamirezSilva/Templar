@@ -222,7 +222,7 @@ position = Vector2(24.0, 552.0)
 z_index = 5
 
 [node name="Camera2D" parent="Player"]
-limit_bottom = 862
+limit_bottom = 912
 
 [node name="Enemy0" parent="." instance=ExtResource("enemy")]
 position = Vector2(312.0, 600.0)

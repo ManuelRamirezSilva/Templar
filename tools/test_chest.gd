@@ -31,7 +31,7 @@ func _ready() -> void:
 
 	_assert(not get_tree().paused, "tree unpaused after pick")
 	_assert(Game.abilities.size() == 1, "one ability unlocked")
-	var color: String = Game.abilities[0]
+	var color: String = Game.abilities.keys()[0]  # color -> level since chest leveling
 	var slot: TextureRect = player.slots_box.get_child(player.SLOT_COLORS.find(color))
 	_assert("icons_slots_locked" not in slot.texture.resource_path, "HUD slot shows unlocked icon")
 
@@ -100,10 +100,10 @@ func _ready() -> void:
 	_assert(orc.dmg_shape.shape.size.x == base_w and orc.dmg_shape.position.x == 0.0,
 		"orc contact box restored after swing")
 
-	# hp bar appears above a hit enemy and reflects the damage
-	_assert(not orc.bar.visible, "enemy hp bar hidden before any hit")
+	# hp bar is always visible (mobs read at a glance) and reflects damage
+	_assert(orc.bar.visible, "enemy hp bar visible")
+	_assert(is_equal_approx(orc.bar_fill.size.x, 46.0), "enemy hp bar starts full")
 	orc.hit(1)
-	_assert(orc.bar.visible, "enemy hp bar shows on hit")
 	_assert(is_equal_approx(orc.bar_fill.size.x, 46.0 * 2.0 / 3.0), "enemy hp bar reflects damage")
 
 	# player stats readout in the HUD

@@ -12,14 +12,19 @@ var _t := 0.0
 
 func _ready() -> void:
 	_title_base_y = title.position.y
-	var entries := [["Play", _on_play]]
+	# Two play modes: Story = the scheduled campaign (story_NN_* levels),
+	# Inference = draw a level in-game and the VLM builds it (plus follow-ups).
+	var entries := [["Story", _on_play], ["Inference", _on_inference]]
 	if not _community_levels().is_empty():
 		entries.append(["Community", _on_community])
 	if not _creation_levels().is_empty():
 		entries.append(["Create", _on_create])
 	entries.append_array([["Settings", _on_settings], ["Quit", _on_quit]])
 	for entry in entries:
-		var b := Ui.chip_button(entry[0])
+		# one column growing up from the bottom edge; 4 chips just clear the
+		# title. ponytail: a 5th/6th chip (community/create present) overlaps
+		# it — shrink to ~50px or split columns again if that combo ever ships
+		var b := Ui.chip_button(entry[0], Vector2(362, 79), 34)
 		b.pressed.connect(entry[1])
 		chips.add_child(b)
 	volume.value = db_to_linear(AudioServer.get_bus_volume_db(0))
@@ -38,6 +43,10 @@ func _process(delta: float) -> void:
 
 func _on_play() -> void:
 	get_tree().change_scene_to_file("res://scenes/select.tscn")
+
+
+func _on_inference() -> void:
+	get_tree().change_scene_to_file("res://scenes/sketch.tscn")
 
 
 func _on_settings() -> void:

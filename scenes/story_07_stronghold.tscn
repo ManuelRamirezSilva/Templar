@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Terrain/Stronghold_Terrain_47Tiles.png" id="terrain_tex"]
 [ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Terrain/Stronghold_Terrain_ExtraTiles.png" id="extra_tex"]
@@ -9,17 +9,15 @@
 [ext_resource type="PackedScene" path="res://scenes/water.tscn" id="water"]
 [ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Door.png" id="entry1"]
 [ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_BigDoor.png" id="entry2"]
-[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Table_Right.png" id="t_table_r"]
-[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Barrel.png" id="t_barrel"]
-[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Table_Left.png" id="t_table_l"]
-[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_WaterJar.png" id="t_jar"]
-[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Table_Mid.png" id="t_table"]
-[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Armor.png" id="t_armor"]
 [ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Shield2.png" id="t_shield2"]
-[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_SignFlag.png" id="t_flag"]
 [ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Cross.png" id="t_cross"]
-[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_SpearRack.png" id="t_rack"]
+[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_SignFlag.png" id="t_flag"]
+[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_WaterJar.png" id="t_jar"]
 [ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Sword1.png" id="t_sword"]
+[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Barrel.png" id="t_barrel"]
+[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Armor.png" id="t_armor"]
+[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Table_Left.png" id="t_table_l"]
+[ext_resource type="Texture2D" path="res://assets/environment/Stronghold/Props/Stronghold_Chair.png" id="t_chair"]
 [ext_resource type="PackedScene" path="res://scenes/chest.tscn" id="i_chest"]
 [ext_resource type="PackedScene" path="res://scenes/coin.tscn" id="i_coin"]
 
@@ -147,132 +145,137 @@ sources/1 = SubResource("atlas1")
 [node name="Terrain" type="TileMapLayer" parent="."]
 texture_filter = 1
 scale = Vector2(3, 3)
-tile_map_data = PackedByteArray("AAAXAAYAAAAAAAAAAAAYAAYAAAABAAAAAAAZAAYAAAABAAAAAAAaAAYAAAACAAAAAAAXAAcAAAAAAAIAAAAYAAcAAAABAAIAAAAZAAcAAAABAAIAAAAaAAcAAAACAAIAAAAAABQAAAAAAAAAAAABABQAAAABAAAAAAACABQAAAABAAAAAAADABQAAAABAAAAAAAEABQAAAABAAAAAAAFABQAAAABAAAAAAAGABQAAAABAAAAAAAHABQAAAABAAAAAAAIABQAAAABAAAAAAAJABQAAAABAAAAAAAKABQAAAABAAAAAAALABQAAAABAAAAAAAMABQAAAABAAAAAAANABQAAAABAAAAAAAOABQAAAABAAAAAAAPABQAAAABAAAAAAAQABQAAAABAAAAAAARABQAAAABAAAAAAASABQAAAABAAAAAAATABQAAAABAAAAAAAUABQAAAABAAAAAAAVABQAAAABAAAAAAAWABQAAAABAAAAAAAXABQAAAABAAAAAAAYABQAAAABAAAAAAAZABQAAAABAAAAAAAaABQAAAABAAAAAAAbABQAAAABAAAAAAAcABQAAAABAAAAAAAdABQAAAABAAAAAAAeABQAAAABAAAAAAAfABQAAAABAAAAAAAgABQAAAABAAAAAAAhABQAAAABAAAAAAAiABQAAAABAAAAAAAjABQAAAABAAAAAAAkABQAAAABAAAAAAAlABQAAAABAAAAAAAmABQAAAABAAAAAAAnABQAAAABAAAAAAAoABQAAAABAAAAAAApABQAAAABAAAAAAAqABQAAAACAAAAAAAAABUAAAAAAAEAAAABABUAAAABAAEAAAACABUAAAABAAEAAAADABUAAAABAAEAAAAEABUAAAABAAEAAAAFABUAAAABAAEAAAAGABUAAAABAAEAAAAHABUAAAABAAEAAAAIABUAAAABAAEAAAAJABUAAAABAAEAAAAKABUAAAABAAEAAAALABUAAAABAAEAAAAMABUAAAABAAEAAAANABUAAAABAAEAAAAOABUAAAABAAEAAAAPABUAAAABAAEAAAAQABUAAAABAAEAAAARABUAAAABAAEAAAASABUAAAABAAEAAAATABUAAAABAAEAAAAUABUAAAABAAEAAAAVABUAAAABAAEAAAAWABUAAAABAAEAAAAXABUAAAABAAEAAAAYABUAAAABAAEAAAAZABUAAAABAAEAAAAaABUAAAABAAEAAAAbABUAAAABAAEAAAAcABUAAAABAAEAAAAdABUAAAABAAEAAAAeABUAAAABAAEAAAAfABUAAAABAAEAAAAgABUAAAABAAEAAAAhABUAAAABAAEAAAAiABUAAAABAAEAAAAjABUAAAABAAEAAAAkABUAAAABAAEAAAAlABUAAAABAAEAAAAmABUAAAABAAEAAAAnABUAAAABAAEAAAAoABUAAAABAAEAAAApABUAAAABAAEAAAAqABUAAAACAAEAAAAAABYAAAAAAAEAAAABABYAAAABAAEAAAACABYAAAABAAEAAAADABYAAAABAAEAAAAEABYAAAABAAEAAAAFABYAAAABAAEAAAAGABYAAAABAAEAAAAHABYAAAABAAEAAAAIABYAAAABAAEAAAAJABYAAAABAAEAAAAKABYAAAABAAEAAAALABYAAAABAAEAAAAMABYAAAABAAEAAAANABYAAAABAAEAAAAOABYAAAABAAEAAAAPABYAAAABAAEAAAAQABYAAAABAAEAAAARABYAAAABAAEAAAASABYAAAABAAEAAAATABYAAAABAAEAAAAUABYAAAABAAEAAAAVABYAAAABAAEAAAAWABYAAAABAAEAAAAXABYAAAABAAEAAAAYABYAAAABAAEAAAAZABYAAAABAAEAAAAaABYAAAABAAEAAAAbABYAAAABAAEAAAAcABYAAAABAAEAAAAdABYAAAABAAEAAAAeABYAAAABAAEAAAAfABYAAAABAAEAAAAgABYAAAABAAEAAAAhABYAAAABAAEAAAAiABYAAAABAAEAAAAjABYAAAABAAEAAAAkABYAAAABAAEAAAAlABYAAAABAAEAAAAmABYAAAABAAEAAAAnABYAAAABAAEAAAAoABYAAAABAAEAAAApABYAAAABAAEAAAAqABYAAAACAAEAAAAAABcAAAAAAAIAAAABABcAAAABAAIAAAACABcAAAABAAIAAAADABcAAAABAAIAAAAEABcAAAABAAIAAAAFABcAAAABAAIAAAAGABcAAAABAAIAAAAHABcAAAABAAIAAAAIABcAAAABAAIAAAAJABcAAAABAAIAAAAKABcAAAABAAIAAAALABcAAAABAAIAAAAMABcAAAABAAIAAAANABcAAAABAAIAAAAOABcAAAABAAIAAAAPABcAAAABAAIAAAAQABcAAAABAAIAAAARABcAAAABAAIAAAASABcAAAABAAIAAAATABcAAAABAAIAAAAUABcAAAABAAIAAAAVABcAAAABAAIAAAAWABcAAAABAAIAAAAXABcAAAABAAIAAAAYABcAAAABAAIAAAAZABcAAAABAAIAAAAaABcAAAABAAIAAAAbABcAAAABAAIAAAAcABcAAAABAAIAAAAdABcAAAABAAIAAAAeABcAAAABAAIAAAAfABcAAAABAAIAAAAgABcAAAABAAIAAAAhABcAAAABAAIAAAAiABcAAAABAAIAAAAjABcAAAABAAIAAAAkABcAAAABAAIAAAAlABcAAAABAAIAAAAmABcAAAABAAIAAAAnABcAAAABAAIAAAAoABcAAAABAAIAAAApABcAAAABAAIAAAAqABcAAAACAAIAAAA=")
+tile_map_data = PackedByteArray("AAAAABQAAAAAAAAAAAABABQAAAABAAAAAAACABQAAAABAAAAAAADABQAAAABAAAAAAAEABQAAAABAAAAAAAFABQAAAABAAAAAAAGABQAAAABAAAAAAAHABQAAAABAAAAAAAIABQAAAABAAAAAAAJABQAAAABAAAAAAAKABQAAAABAAAAAAALABQAAAABAAAAAAAMABQAAAABAAAAAAANABQAAAABAAAAAAAOABQAAAABAAAAAAAPABQAAAABAAAAAAAQABQAAAABAAAAAAARABQAAAABAAAAAAASABQAAAABAAAAAAATABQAAAABAAAAAAAUABQAAAABAAAAAAAVABQAAAABAAAAAAAWABQAAAABAAAAAAAXABQAAAABAAAAAAAYABQAAAABAAAAAAAZABQAAAABAAAAAAAaABQAAAABAAAAAAAbABQAAAABAAAAAAAcABQAAAABAAAAAAAdABQAAAABAAAAAAAeABQAAAABAAAAAAAfABQAAAABAAAAAAAgABQAAAABAAAAAAAhABQAAAABAAAAAAAiABQAAAABAAAAAAAjABQAAAABAAAAAAAkABQAAAABAAAAAAAlABQAAAABAAAAAAAmABQAAAABAAAAAAAnABQAAAABAAAAAAAoABQAAAABAAAAAAApABQAAAABAAAAAAAqABQAAAACAAAAAAAAABUAAAAAAAEAAAABABUAAAABAAEAAAACABUAAAABAAEAAAADABUAAAABAAEAAAAEABUAAAABAAEAAAAFABUAAAABAAEAAAAGABUAAAABAAEAAAAHABUAAAABAAEAAAAIABUAAAABAAEAAAAJABUAAAABAAEAAAAKABUAAAABAAEAAAALABUAAAABAAEAAAAMABUAAAABAAEAAAANABUAAAABAAEAAAAOABUAAAABAAEAAAAPABUAAAABAAEAAAAQABUAAAABAAEAAAARABUAAAABAAEAAAASABUAAAABAAEAAAATABUAAAABAAEAAAAUABUAAAABAAEAAAAVABUAAAABAAEAAAAWABUAAAABAAEAAAAXABUAAAABAAEAAAAYABUAAAABAAEAAAAZABUAAAABAAEAAAAaABUAAAABAAEAAAAbABUAAAABAAEAAAAcABUAAAABAAEAAAAdABUAAAABAAEAAAAeABUAAAABAAEAAAAfABUAAAABAAEAAAAgABUAAAABAAEAAAAhABUAAAABAAEAAAAiABUAAAABAAEAAAAjABUAAAABAAEAAAAkABUAAAABAAEAAAAlABUAAAABAAEAAAAmABUAAAABAAEAAAAnABUAAAABAAEAAAAoABUAAAABAAEAAAApABUAAAABAAEAAAAqABUAAAACAAEAAAAAABYAAAAAAAEAAAABABYAAAABAAEAAAACABYAAAABAAEAAAADABYAAAABAAEAAAAEABYAAAABAAEAAAAFABYAAAABAAEAAAAGABYAAAABAAEAAAAHABYAAAABAAEAAAAIABYAAAABAAEAAAAJABYAAAABAAEAAAAKABYAAAABAAEAAAALABYAAAABAAEAAAAMABYAAAABAAEAAAANABYAAAABAAEAAAAOABYAAAABAAEAAAAPABYAAAABAAEAAAAQABYAAAABAAEAAAARABYAAAABAAEAAAASABYAAAABAAEAAAATABYAAAABAAEAAAAUABYAAAABAAEAAAAVABYAAAABAAEAAAAWABYAAAABAAEAAAAXABYAAAABAAEAAAAYABYAAAABAAEAAAAZABYAAAABAAEAAAAaABYAAAABAAEAAAAbABYAAAABAAEAAAAcABYAAAABAAEAAAAdABYAAAABAAEAAAAeABYAAAABAAEAAAAfABYAAAABAAEAAAAgABYAAAABAAEAAAAhABYAAAABAAEAAAAiABYAAAABAAEAAAAjABYAAAABAAEAAAAkABYAAAABAAEAAAAlABYAAAABAAEAAAAmABYAAAABAAEAAAAnABYAAAABAAEAAAAoABYAAAABAAEAAAApABYAAAABAAEAAAAqABYAAAACAAEAAAAAABcAAAAAAAIAAAABABcAAAABAAIAAAACABcAAAABAAIAAAADABcAAAABAAIAAAAEABcAAAABAAIAAAAFABcAAAABAAIAAAAGABcAAAABAAIAAAAHABcAAAABAAIAAAAIABcAAAABAAIAAAAJABcAAAABAAIAAAAKABcAAAABAAIAAAALABcAAAABAAIAAAAMABcAAAABAAIAAAANABcAAAABAAIAAAAOABcAAAABAAIAAAAPABcAAAABAAIAAAAQABcAAAABAAIAAAARABcAAAABAAIAAAASABcAAAABAAIAAAATABcAAAABAAIAAAAUABcAAAABAAIAAAAVABcAAAABAAIAAAAWABcAAAABAAIAAAAXABcAAAABAAIAAAAYABcAAAABAAIAAAAZABcAAAABAAIAAAAaABcAAAABAAIAAAAbABcAAAABAAIAAAAcABcAAAABAAIAAAAdABcAAAABAAIAAAAeABcAAAABAAIAAAAfABcAAAABAAIAAAAgABcAAAABAAIAAAAhABcAAAABAAIAAAAiABcAAAABAAIAAAAjABcAAAABAAIAAAAkABcAAAABAAIAAAAlABcAAAABAAIAAAAmABcAAAABAAIAAAAnABcAAAABAAIAAAAoABcAAAABAAIAAAApABcAAAABAAIAAAAqABcAAAACAAIAAAA=")
 tile_set = SubResource("tileset")
 
 [node name="Props" type="Node2D" parent="."]
 z_index = -1
 
-[node name="Table_r0" type="Sprite2D" parent="Props"]
+[node name="Shield20" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(72.0, 936.0)
-texture = ExtResource("t_table_r")
-[node name="Barrel1" type="Sprite2D" parent="Props"]
+position = Vector2(216.0, 936.0)
+texture = ExtResource("t_shield2")
+[node name="Cross1" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(120.0, 936.0)
-texture = ExtResource("t_barrel")
-[node name="Table_r2" type="Sprite2D" parent="Props"]
+position = Vector2(312.0, 936.0)
+texture = ExtResource("t_cross")
+[node name="Shield22" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(264.0, 936.0)
-texture = ExtResource("t_table_r")
-[node name="Table_l3" type="Sprite2D" parent="Props"]
+position = Vector2(360.0, 936.0)
+texture = ExtResource("t_shield2")
+[node name="Flag3" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(408.0, 936.0)
-texture = ExtResource("t_table_l")
-[node name="Table_r4" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(456.0, 936.0)
-texture = ExtResource("t_table_r")
-[node name="Jar5" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(552.0, 936.0)
-texture = ExtResource("t_jar")
-[node name="Table6" type="Sprite2D" parent="Props"]
+position = Vector2(504.0, 936.0)
+texture = ExtResource("t_flag")
+[node name="Jar4" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
 position = Vector2(648.0, 936.0)
-texture = ExtResource("t_table")
-[node name="Armor7" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(744.0, 912.0)
-texture = ExtResource("t_armor")
-[node name="Barrel8" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(840.0, 936.0)
-texture = ExtResource("t_barrel")
-[node name="Shield29" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(984.0, 936.0)
-texture = ExtResource("t_shield2")
-[node name="Jar10" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(1272.0, 264.0)
 texture = ExtResource("t_jar")
-[node name="Flag11" type="Sprite2D" parent="Props"]
+[node name="Sword5" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(1320.0, 936.0)
+position = Vector2(744.0, 936.0)
+texture = ExtResource("t_sword")
+[node name="Flag6" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(888.0, 936.0)
 texture = ExtResource("t_flag")
-[node name="Barrel12" type="Sprite2D" parent="Props"]
+[node name="Barrel7" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(936.0, 936.0)
+texture = ExtResource("t_barrel")
+[node name="Flag8" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1032.0, 936.0)
+texture = ExtResource("t_flag")
+[node name="Cross9" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1080.0, 936.0)
+texture = ExtResource("t_cross")
+[node name="Armor10" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1176.0, 912.0)
+texture = ExtResource("t_armor")
+[node name="Shield211" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1224.0, 936.0)
+texture = ExtResource("t_shield2")
+[node name="Cross12" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
 position = Vector2(1368.0, 936.0)
-texture = ExtResource("t_barrel")
-[node name="Shield213" type="Sprite2D" parent="Props"]
+texture = ExtResource("t_cross")
+[node name="Cross13" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1416.0, 936.0)
+texture = ExtResource("t_cross")
+[node name="Table_l14" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1464.0, 936.0)
+texture = ExtResource("t_table_l")
+[node name="Barrel15" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
 position = Vector2(1512.0, 936.0)
-texture = ExtResource("t_shield2")
-[node name="Cross14" type="Sprite2D" parent="Props"]
+texture = ExtResource("t_barrel")
+[node name="Chair16" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(1608.0, 936.0)
-texture = ExtResource("t_cross")
-[node name="Rack15" type="Sprite2D" parent="Props"]
+position = Vector2(1560.0, 936.0)
+texture = ExtResource("t_chair")
+[node name="Table_l17" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(1656.0, 912.0)
-texture = ExtResource("t_rack")
-[node name="Sword16" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(1752.0, 936.0)
-texture = ExtResource("t_sword")
-[node name="Jar17" type="Sprite2D" parent="Props"]
-texture_filter = 1
-scale = Vector2(3, 3)
-position = Vector2(1800.0, 936.0)
-texture = ExtResource("t_jar")
+position = Vector2(1704.0, 936.0)
+texture = ExtResource("t_table_l")
 [node name="Table_l18" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
-position = Vector2(1848.0, 936.0)
+position = Vector2(1800.0, 936.0)
 texture = ExtResource("t_table_l")
-[node name="Shield219" type="Sprite2D" parent="Props"]
+[node name="Barrel19" type="Sprite2D" parent="Props"]
 texture_filter = 1
 scale = Vector2(3, 3)
 position = Vector2(1944.0, 936.0)
-texture = ExtResource("t_shield2")
+texture = ExtResource("t_barrel")
+[node name="Barrel20" type="Sprite2D" parent="Props"]
+texture_filter = 1
+scale = Vector2(3, 3)
+position = Vector2(1992.0, 936.0)
+texture = ExtResource("t_barrel")
 
 [node name="Items" type="Node2D" parent="."]
 
 [node name="Chest0" parent="Items" instance=ExtResource("i_chest")]
-position = Vector2(1128.0, 264.0)
+position = Vector2(72.0, 936.0)
 [node name="Coin1" parent="Items" instance=ExtResource("i_coin")]
-position = Vector2(1176.0, 264.0)
+position = Vector2(120.0, 936.0)
 [node name="Coin2" parent="Items" instance=ExtResource("i_coin")]
-position = Vector2(1224.0, 264.0)
+position = Vector2(168.0, 936.0)
 
 [node name="Player" parent="." instance=ExtResource("player")]
 position = Vector2(24.0, 936.0)
 z_index = 5
 
 [node name="Camera2D" parent="Player"]
-limit_bottom = 1102
+limit_bottom = 1056
 
 [node name="Enemy0" parent="." instance=ExtResource("enemy")]
-position = Vector2(168.0, 936.0)
-kind = "armored_orc"
+position = Vector2(216.0, 936.0)
+kind = "orc_rider"
 [node name="Enemy1" parent="." instance=ExtResource("enemy")]
 position = Vector2(312.0, 936.0)
 kind = "armored_orc"
@@ -280,30 +283,39 @@ kind = "armored_orc"
 position = Vector2(408.0, 936.0)
 kind = "elite_orc"
 [node name="Enemy3" parent="." instance=ExtResource("enemy")]
-position = Vector2(456.0, 936.0)
-kind = "armored_orc"
-[node name="Enemy4" parent="." instance=ExtResource("enemy")]
 position = Vector2(792.0, 936.0)
 kind = "orc_rider"
-[node name="Enemy5" parent="." instance=ExtResource("enemy")]
-position = Vector2(840.0, 936.0)
-kind = "elite_orc"
-[node name="Enemy6" parent="." instance=ExtResource("enemy")]
-position = Vector2(888.0, 936.0)
-kind = "armored_orc"
-[node name="Enemy7" parent="." instance=ExtResource("enemy")]
+[node name="Enemy4" parent="." instance=ExtResource("enemy")]
 position = Vector2(936.0, 936.0)
 kind = "orc_rider"
+[node name="Enemy5" parent="." instance=ExtResource("enemy")]
+position = Vector2(1080.0, 936.0)
+kind = "orc_rider"
+[node name="Enemy6" parent="." instance=ExtResource("enemy")]
+position = Vector2(1128.0, 936.0)
+kind = "elite_orc"
+[node name="Enemy7" parent="." instance=ExtResource("enemy")]
+position = Vector2(1224.0, 936.0)
+kind = "orc_rider"
 [node name="Enemy8" parent="." instance=ExtResource("enemy")]
-position = Vector2(984.0, 936.0)
+position = Vector2(1416.0, 936.0)
 kind = "elite_orc"
 [node name="Enemy9" parent="." instance=ExtResource("enemy")]
-position = Vector2(1512.0, 936.0)
-kind = "orc_rider"
+position = Vector2(1464.0, 936.0)
+kind = "armored_orc"
 [node name="Enemy10" parent="." instance=ExtResource("enemy")]
-position = Vector2(1656.0, 936.0)
-kind = "orc_rider"
+position = Vector2(1704.0, 936.0)
+kind = "elite_orc"
 [node name="Enemy11" parent="." instance=ExtResource("enemy")]
+position = Vector2(1752.0, 936.0)
+kind = "armored_orc"
+[node name="Enemy12" parent="." instance=ExtResource("enemy")]
+position = Vector2(1800.0, 936.0)
+kind = "orc_rider"
+[node name="Enemy13" parent="." instance=ExtResource("enemy")]
+position = Vector2(1896.0, 936.0)
+kind = "armored_orc"
+[node name="Enemy14" parent="." instance=ExtResource("enemy")]
 position = Vector2(1944.0, 936.0)
 kind = "orc_rider"
 

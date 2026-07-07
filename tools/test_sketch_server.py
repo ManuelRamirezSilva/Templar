@@ -143,6 +143,19 @@ def test_call_vlm_sends_image_and_prompt():
         srv.shutdown()
 
 
+def test_camera_shows_base_platform():
+    # Bottom limit = one full tile below the lowest walkable row (ground row 16
+    # here), so the base platform is visible — not water_y - 50, which hid it.
+    from tscn_from_json import build_tscn
+    tscn = build_tscn(json.loads(json.dumps(SPEC)))
+    assert "limit_bottom = %d" % ((16 + 2) * 48) in tscn
+    # a platform higher up must not move the limit
+    spec2 = json.loads(json.dumps(SPEC))
+    spec2["terrain_shapes"].append(
+        {"type": "platform", "row": 8, "col_start": 5, "col_end": 9})
+    assert "limit_bottom = %d" % ((16 + 2) * 48) in build_tscn(spec2)
+
+
 def test_exit_door_advances_playlist_when_no_target():
     from tscn_from_json import build_tscn
     tscn = build_tscn(json.loads(json.dumps(SPEC)))
@@ -287,6 +300,61 @@ def test_create_endpoint_builds_namespaced_level_with_biome():
         assert tscn.startswith("[gd_scene")
         assert "Desert_Terrain_47Tiles.png" in tscn         # biome applied
         assert "next_door = true" in tscn                   # chains in a playlist
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+# ── Inference mode ────────────────────────────────────────────────────────────
+
+def test_infer_endpoint_builds_namespaced_level():
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        out = json.loads(_rq.urlopen(_rq.Request(
+            url + "/infer?biome=Cave", data=_tiny_png(), method="POST")).read())
+        assert out == {"ok": True, "name": "infer_000"}
+        assert _FakeVLM.last_request["temperature"] == 0
+        tscn = open(os.path.join(tmp, "scenes", "infer_000.tscn")).read()
+        assert "Cave_Terrain_47Tiles.png" in tscn
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_followup_same_sketch_new_biome_nonzero_temperature():
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        png = _tiny_png()
+        _rq.urlopen(_rq.Request(url + "/infer?biome=Desert", data=png,
+                                method="POST"))
+        out = json.loads(_rq.urlopen(_rq.Request(
+            url + "/followup?name=infer_000", data=b"", method="POST")).read())
+        assert out["ok"] is True and out["name"] == "infer_001"
+        assert out["biome"] != "Desert"                      # always a new biome
+        assert _FakeVLM.last_request["temperature"] == 0.8   # variation knob
+        # same sketch copied to the new slot; spec + scene written under it
+        assert open(os.path.join(tmp, "inbox", "infer_001.png"), "rb").read() == png
+        saved = json.load(open(os.path.join(tmp, "inbox", "infer_001.json")))
+        assert saved["biome"] == out["biome"]
+        assert open(os.path.join(tmp, "scenes", "infer_001.tscn")).read() \
+            .startswith("[gd_scene")
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_followup_unknown_name_is_400():
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tempfile.mkdtemp())
+    try:
+        for bad in ("infer_999", "../evil"):
+            try:
+                _rq.urlopen(_rq.Request(url + "/followup?name=" + bad,
+                                        data=b"", method="POST"))
+                assert False, "should 400"
+            except _rq.HTTPError as e:
+                assert e.code == 400
     finally:
         srv.shutdown(); vlm.shutdown()
 

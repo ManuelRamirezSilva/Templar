@@ -13,6 +13,9 @@ const DASH_TIME := 0.18         # ponytail: dash feel — tune DASH_* in-engine
 const DASH_COOLDOWN := 0.5
 const PROJECTILE := preload("res://scenes/projectile.tscn")
 const SLOT_COLORS := ["Red", "Blue", "Green", "Yellow", "Purple", "White"]
+# Stats grown by coin level-ups (every Game.LEVEL_UP_COINS coins); one point
+# per stat per level, +2 on a random one. See _apply_stat_point for the steps.
+const STATS := ["HP", "DMG", "SPD", "JUMP", "DASH", "GUARD"]
 
 # heart shimmer/flip frames from the item sheet (row identical to icons/heart.png)
 const ITEM_SHEET := preload("res://assets/items/coins-chests-etc-2-0.png")
@@ -42,6 +45,7 @@ var dash_cooldown := DASH_COOLDOWN
 var invincible_time := INVINCIBLE_TIME
 
 var tips: Array = [60.0]
+var backs: Array = []
 var hitbox_shape: CollisionShape2D
 var stats_label: Label
 
@@ -78,10 +82,15 @@ func _ready() -> void:
 	for color in Game.abilities:
 		for _lv in Game.abilities[color]:
 			_apply_ability_stats(color)
+	for stat in Game.stat_points:
+		for _p in Game.stat_points[stat]:
+			_apply_stat_point(stat)
 	health = max_health
 	# melee hitbox spans from the body edge to the weapon tip of the current
-	# combo step (roster "tips", measured per attack animation)
+	# combo step (roster "tips", measured per attack animation); steps whose
+	# swing sweeps behind the character (roster "backs") also cover the back
 	tips = cfg.get("tips", [60.0])
+	backs = cfg.get("backs", [])
 	hitbox_shape = $Hitbox/HitboxShape
 	hitbox_shape.shape = hitbox_shape.shape.duplicate()
 	_set_reach(1)
@@ -211,11 +220,15 @@ func _cancel_attack() -> void:
 
 
 func _set_reach(step: int) -> void:
-	var tip: float = tips[clampi(step, 1, tips.size()) - 1]
-	hitbox_shape.shape.size.x = tip - 20.0
+	var i := clampi(step, 1, tips.size()) - 1
+	var tip: float = tips[i]
+	var back: float = backs[i] if i < backs.size() else 0.0
+	# swing with a backsweep covers [-back, tip]; a plain thrust [20, tip]
+	var near := -back if back > 0.0 else 20.0
+	hitbox_shape.shape.size.x = tip - near
 	# keep the current facing; only the distance changes
 	var facing := -1.0 if hitbox.position.x < 0.0 else 1.0
-	hitbox.position.x = facing * (tip + 20.0) / 2.0
+	hitbox.position.x = facing * (tip + near) / 2.0
 
 
 func _do_attack_step() -> void:
@@ -396,12 +409,60 @@ static func _icon_rect(tex: Texture2D, size: Vector2) -> TextureRect:
 
 func collect_coin() -> void:
 	Game.coins += 1
+	if Game.coins >= Game.coins_for_level(Game.player_level + 1):
+		_level_up()
 	_update_hud()
+
+
+# On reaching the next coin threshold (3, 7, 12, 18, ... — each level costs
+# one coin more): +1 point to every stat, +2 to one random.
+func _level_up() -> void:
+	Game.player_level += 1
+	var bonus: String = STATS.pick_random()
+	for stat in STATS:
+		var points := 2 if stat == bonus else 1
+		Game.stat_points[stat] = Game.stat_points.get(stat, 0) + points
+		for _p in points:
+			_apply_stat_point(stat)
+	while hearts_box.get_child_count() < max_health:
+		hearts_box.add_child(_icon_rect(_heart_texture(), Vector2(48, 45)))
+	_announce("LEVEL UP %d!  +2 %s" % [Game.player_level, bonus])
+
+
+# One stat point. Steps sized so a point is felt without going silly;
+# DASH floors at 0.1s so the cooldown never hits zero.
+func _apply_stat_point(stat: String) -> void:
+	match stat:
+		"HP":
+			max_health += 1
+			health = mini(health + 1, max_health)
+		"DMG": base_damage += 1
+		"SPD": speed += 20.0
+		"JUMP": max_air_jumps += 1
+		"DASH": dash_cooldown = maxf(dash_cooldown - 0.05, 0.1)
+		"GUARD": invincible_time += 0.2
+
+
+func _announce(text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	l.offset_top = 90.0
+	l.add_theme_font_size_override("font_size", 28)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 10)
+	$HUD.add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "modulate:a", 0.0, 1.5).set_delay(0.8)
+	tw.tween_callback(l.queue_free)
 
 
 func _die() -> void:
 	Game.coins = 0
 	Game.abilities.clear()   # death costs your powerups; respawn starts clean
+	Game.stat_points.clear()
+	Game.player_level = 0
 	dead = true
 	invincible_t = 999.0
 	hitbox.monitoring = false
@@ -416,5 +477,6 @@ func _update_hud() -> void:
 	for i in hearts_box.get_child_count():
 		hearts_box.get_child(i).modulate = Color.WHITE if i < health else Color(0.25, 0.25, 0.25)
 	coin_count.text = str(Game.coins)
-	stats_label.text = "- DMG %d\n- SPD %d\n- JUMP %d\n- DASH %.1fs\n- GUARD %.1fs" % [
+	stats_label.text = "- LVL %d (%d/%d)\n- DMG %d\n- SPD %d\n- JUMP %d\n- DASH %.1fs\n- GUARD %.1fs" % [
+		Game.player_level, Game.coins, Game.coins_for_level(Game.player_level + 1),
 		base_damage, speed, max_air_jumps + 1, dash_cooldown, invincible_time]

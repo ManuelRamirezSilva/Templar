@@ -17,7 +17,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_levels import (MAX_GAP_TILES, MAX_RISE_TILES, _fill_cells,
+from gen_levels import (MAX_GAP_TILES, _fill_cells,
                         _standable_tops, generate_level,
                         arch_sparse_open, arch_staircase, arch_islands,
                         arch_plateaus, arch_long_platforms, arch_pillars,
@@ -113,13 +113,24 @@ def scatter_props(rng, spec, biome):
 
 def exit_reachable(spec):
     """Conservative BFS from spawn to exit over standable surface tops, using
-    the same jump budgets the generator spaces gaps with: up to MAX_RISE_TILES
-    rise per hop, MAX_GAP_TILES horizontal gap (one more when dropping)."""
+    the generator's MAX_GAP_TILES horizontal budget (one more when dropping).
+    Rising hops are stricter than the dataset BFS: rise is capped at 3 tiles
+    (a comfortable double jump, not a frame-perfect MAX_RISE_TILES one) and
+    the takeoff column must be clear for the whole climb — checking landing
+    spots only let layouts through where an overhang blocked the sole ascent
+    (the original story_05 spawn pit was inescapable in practice)."""
+    # ponytail: no mid-arc collision model; simulate the jump parabola if
+    # another impossible layout ever slips through.
     fb = spec["waterline_row"] - 1
     occ = set().union(*(_fill_cells(s, fb) for s in spec["terrain_shapes"]))
     tops = _standable_tops(spec["terrain_shapes"], occ)
     start = (spec["player_spawn"]["col"], spec["player_spawn"]["row"] + 1)
     goal = (spec["exit_door"]["col"], spec["exit_door"]["row"] + 1)
+
+    def clear_climb(c, r, rise):
+        # rows above the takeoff tile, up to one over the landing height
+        return all((c, r - k) not in occ for k in range(2, rise + 3))
+
     frontier, seen = [start], {start}
     while frontier:
         c, r = frontier.pop()
@@ -129,8 +140,8 @@ def exit_reachable(spec):
             if (c2, r2) in seen:
                 continue
             dc, rise = abs(c2 - c), r - r2
-            ok = (dc <= MAX_GAP_TILES and rise <= MAX_RISE_TILES) if rise > 0 \
-                else dc <= MAX_GAP_TILES + 1
+            ok = (dc <= MAX_GAP_TILES and rise <= 3 and clear_climb(c, r, rise)) \
+                if rise > 0 else dc <= MAX_GAP_TILES + 1
             if ok:
                 seen.add((c2, r2))
                 frontier.append((c2, r2))

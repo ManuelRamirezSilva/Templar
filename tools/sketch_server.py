@@ -26,6 +26,7 @@ import argparse
 import base64
 import json
 import os
+import random
 import re
 import sys
 import urllib.request
@@ -131,12 +132,17 @@ def sft_prompt(w, h):
     return SFT_PROMPT.replace("{W}", str(w)).replace("{H}", str(h))
 
 
-def call_vlm(vlm_url, model, png_bytes, w, h, timeout=120):
+# Follow-up levels re-run the VLM on the same sketch; temperature > 0 is what
+# makes the layout come out different. Tune if follow-ups look too samey/wild.
+FOLLOWUP_TEMPERATURE = 0.8
+
+
+def call_vlm(vlm_url, model, png_bytes, w, h, timeout=120, temperature=0):
     """OpenAI-compatible chat completion with the sketch attached (image turn
     first, instruction second — the SFT training order). Returns reply text."""
     body = json.dumps({
         "model": model,
-        "temperature": 0,
+        "temperature": temperature,
         "messages": [{"role": "user", "content": [
             {"type": "image_url", "image_url": {"url":
                 "data:image/png;base64," + base64.b64encode(png_bytes).decode()}},
@@ -376,6 +382,10 @@ class SketchHandler(BaseHTTPRequestHandler):
             return self._do_build(query, "create")
         if path == "/order":                 # persist the Create-mode play order
             return self._do_order()
+        if path == "/infer":                 # in-game Inference mode sketch
+            return self._do_build(query, "infer")
+        if path == "/followup":              # next level, generated during play
+            return self._do_followup(query)
         return self._send(404, '{"error": "not found"}')
 
     def _do_build(self, query, prefix):
@@ -404,6 +414,43 @@ class SketchHandler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(
                 {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}))
         self._send(200, json.dumps({"ok": True, "name": name}))
+
+    def _do_followup(self, query):
+        """POST /followup?name=infer_NNN — the game calls this in the background
+        while the player plays level `name`: re-run the VLM on the same sketch at
+        FOLLOWUP_TEMPERATURE (so the layout varies) and rebuild in a randomly
+        picked *different* biome. The new level chains after `name` in the
+        game's playlist."""
+        name = parse_qs(query).get("name", [""])[0]
+        png_path = os.path.join(INBOX, name + ".png")
+        if not re.fullmatch(r"[a-z]+_\d+", name) or not os.path.exists(png_path):
+            return self._send(400, json.dumps(
+                {"ok": False, "error": "unknown level %r" % name}))
+        with open(png_path, "rb") as f:
+            png = f.read()
+        try:
+            with open(os.path.join(INBOX, name + ".json")) as f:
+                prev_biome = json.load(f).get("biome", "GrassLand")
+        except (OSError, ValueError):
+            prev_biome = "GrassLand"
+        biome = random.choice([b for b in BIOMES if b != prev_biome])
+        new_name = next_name(prefix="infer")
+        with open(os.path.join(INBOX, new_name + ".png"), "wb") as f:
+            f.write(png)   # copy claims the NNN slot and keeps sketch<->level pairing
+        try:
+            reply = call_vlm(self.cfg.vlm_url, self.cfg.vlm_model, png,
+                             self.cfg.w, self.cfg.h,
+                             temperature=FOLLOWUP_TEMPERATURE)
+            spec = repair_spec(extract_json(reply), new_name, self.cfg.w,
+                               self.cfg.h, biome)
+            with open(os.path.join(INBOX, new_name + ".json"), "w") as f:
+                json.dump(spec, f, indent=1)
+            with open(os.path.join(SCENES, new_name + ".tscn"), "w") as f:
+                f.write(build_tscn(spec))
+        except Exception as e:
+            return self._send(200, json.dumps(
+                {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}))
+        self._send(200, json.dumps({"ok": True, "name": new_name, "biome": biome}))
 
     def _do_order(self):
         """Body = {"levels": ["create_002", "create_000", ...]} in the order the

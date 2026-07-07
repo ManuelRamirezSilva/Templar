@@ -429,7 +429,12 @@ def build_tscn(spec: dict) -> str:
     spawn  = spec["player_spawn"]
     spawn_x = float(spawn["col"] * 48 + 24)
     spawn_y = float(spawn["row"] * 48 + 24)
-    cam_limit = water_y - 50
+    # Camera floor: one full tile below the lowest walkable surface row, so the
+    # base platform is on screen (the old water_y - 50 cropped it entirely).
+    tops = [s.get("row", s.get("row_start"))
+            for s in spec.get("terrain_shapes", [])]
+    tops = [r for r in tops if r is not None]
+    cam_limit = (max(tops) + 2) * 48 if tops else water_y
 
     wb_right  = W * 48 + 400
     wb_bottom = water_y + 2000
