@@ -470,6 +470,8 @@ class SketchHandler(BaseHTTPRequestHandler):
             return self._do_build(query, "infer")
         if path == "/followup":              # next level, generated during play
             return self._do_followup(query)
+        if path == "/shot":                  # level render for the run record
+            return self._do_shot(query)
         return self._send(404, '{"error": "not found"}')
 
     def _do_build(self, query, prefix):
@@ -546,6 +548,23 @@ class SketchHandler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(
                 {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}))
         self._send(200, json.dumps({"ok": True, "name": new_name, "biome": biome}))
+
+    def _do_shot(self, query):
+        """POST /shot?name=infer_NNN, body = whole-level PNG the game rendered
+        when the level started. Stored in the level's run folder with the same
+        NN_ prefix as its spec, so sketch -> spec -> render line up per level."""
+        name = parse_qs(query).get("name", [""])[0]
+        png = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if not re.fullmatch(r"[a-z]+_\d+", name) or not png.startswith(b"\x89PNG"):
+            return self._send(400, json.dumps({"ok": False, "error": "bad shot"}))
+        d = _run_dir_for(name)
+        if d is None:
+            return self._send(400, json.dumps(
+                {"ok": False, "error": "no run for %r" % name}))
+        spec = glob.glob(os.path.join(d, "[0-9][0-9]_%s.json" % name))[0]
+        with open(spec[:-len(".json")] + ".png", "wb") as f:
+            f.write(png)
+        self._send(200, json.dumps({"ok": True}))
 
     def _do_order(self):
         """Body = {"levels": ["create_002", "create_000", ...]} in the order the

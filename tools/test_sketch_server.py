@@ -432,6 +432,33 @@ def test_inference_run_recorded_sketch_plus_specs():
         srv.shutdown(); vlm.shutdown()
 
 
+def test_shot_saved_next_to_its_spec():
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        _rq.urlopen(_rq.Request(url + "/infer", data=_tiny_png(), method="POST"))
+        _rq.urlopen(_rq.Request(url + "/followup?name=infer_000",
+                                data=b"", method="POST"))
+        shot = _tiny_png()
+        for name, prefix in (("infer_000", "01"), ("infer_001", "02")):
+            out = json.loads(_rq.urlopen(_rq.Request(
+                url + "/shot?name=" + name, data=shot, method="POST")).read())
+            assert out["ok"] is True
+            saved = os.path.join(tmp, "runs", "infer_000",
+                                 "%s_%s.png" % (prefix, name))
+            assert open(saved, "rb").read() == shot
+        # unknown level / non-PNG body are rejected
+        for bad in ("/shot?name=infer_999", "/shot?name=../evil"):
+            try:
+                _rq.urlopen(_rq.Request(url + bad, data=shot, method="POST"))
+                assert False, "should 400"
+            except _rq.HTTPError as e:
+                assert e.code == 400
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
 def test_followup_rebuilds_run_record_after_restart():
     # run folder lost (server restarted / feature enabled mid-run): the next
     # follow-up recreates it, pulling the first level's spec from the inbox

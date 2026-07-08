@@ -86,6 +86,7 @@ func start(levels: Array[String]) -> void:
 		return
 	get_tree().change_scene_to_file(playlist[0])
 	_maybe_generate_followup()
+	_maybe_capture_level()
 
 
 func next_level() -> void:
@@ -96,6 +97,7 @@ func next_level() -> void:
 	if level_index < playlist.size():
 		get_tree().change_scene_to_file(playlist[level_index])
 		_maybe_generate_followup()
+		_maybe_capture_level()
 	else:
 		playlist = []
 		level_index = 0
@@ -128,6 +130,47 @@ func _maybe_generate_followup() -> void:
 			biomes_played.append(body.get("biome", biome))
 	http.queue_free()
 	_followup_pending = false
+
+
+# Whole-level screenshot of the infer level being entered, POSTed to the
+# sketch server for the run record (dataset/runs/). Renders a frozen second
+# copy of the scene in an offscreen SubViewport — same technique as
+# tools/capture_levels.gd — so the shot covers the full level, not the camera.
+func _maybe_capture_level() -> void:
+	var path: String = playlist[level_index]
+	var lname := path.get_file().get_basename()
+	if not lname.begins_with("infer_"):
+		return
+	var scene: PackedScene = load(path)
+	if scene == null:
+		return
+	var level := scene.instantiate()
+	var terrain := level.get_node_or_null("Terrain") as TileMapLayer
+	var rect: Rect2i = terrain.get_used_rect() if terrain else Rect2i(0, 0, 34, 19)
+	var vp := SubViewport.new()
+	vp.size = Vector2i((rect.position.x + rect.size.x) * 48,
+			(rect.position.y + rect.size.y + 2) * 48)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.add_child(level)
+	add_child(vp)
+	# freeze entities at authored positions; full-level view, no HUD
+	level.process_mode = Node.PROCESS_MODE_DISABLED
+	var cam := level.get_node_or_null("Player/Camera2D") as Camera2D
+	if cam:
+		cam.enabled = false
+	var hud := level.get_node_or_null("Player/HUD")
+	if hud:
+		hud.visible = false
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var png := vp.get_texture().get_image().save_png_to_buffer()
+	vp.queue_free()
+	var http := HTTPRequest.new()
+	add_child(http)
+	if http.request_raw(SKETCH_SERVER + "/shot?name=" + lname,
+			["Content-Type: image/png"], HTTPClient.METHOD_POST, png) == OK:
+		await http.request_completed
+	http.queue_free()
 
 
 # Follow-ups tour every biome before any repeats; each new cycle starts from

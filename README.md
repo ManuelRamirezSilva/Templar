@@ -106,7 +106,8 @@ game's main menu whenever browser-submitted levels exist — newest first, exit
 doors chaining to older ones. Every submitted sketch is kept (failures
 included) as future training data, and each Inference run also gets a
 self-contained record in `dataset/runs/<first-level>/`: the original sketch
-plus every inference's spec (first level and follow-ups) in play order. Design:
+plus, per inference (first level and follow-ups, in play order), its spec and
+a whole-level render the game captures as the level starts playing. Design:
 [`docs/superpowers/specs/2026-07-05-sketch-input-design.md`](docs/superpowers/specs/2026-07-05-sketch-input-design.md),
 [`docs/superpowers/specs/2026-07-07-inference-mode-design.md`](docs/superpowers/specs/2026-07-07-inference-mode-design.md).
 
