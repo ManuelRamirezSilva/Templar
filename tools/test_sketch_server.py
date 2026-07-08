@@ -13,7 +13,8 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from sketch_server import extract_json, repair_spec, next_name, call_vlm, sft_prompt
+from sketch_server import (extract_json, repair_spec, next_name, call_vlm,
+                           sft_prompt, detect_model, harden_spec)
 
 
 SPEC = {
@@ -116,6 +117,15 @@ class _FakeVLM(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_GET(self):
+        # /v1/models, as vLLM / swift deploy serve it
+        body = json.dumps({"data": [{"id": "ckpt/qwen2_5-vl-7b"}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def log_message(self, *a):
         pass
 
@@ -139,6 +149,14 @@ def test_call_vlm_sends_image_and_prompt():
             msg["content"][0]["image_url"]["url"].split(",", 1)[1]) == b"\x89PNGfake"
         assert "34 x 19" in msg["content"][1]["text"]
         assert _FakeVLM.last_request["temperature"] == 0
+    finally:
+        srv.shutdown()
+
+
+def test_detect_model_reads_first_served_id():
+    srv, url = _start_fake_vlm("")
+    try:
+        assert detect_model(url) == "ckpt/qwen2_5-vl-7b"
     finally:
         srv.shutdown()
 
@@ -173,6 +191,7 @@ def _start_sketch_server(vlm_url, tmp):
     from sketch_server import SketchHandler
     sketch_server.INBOX = os.path.join(tmp, "inbox")
     sketch_server.SCENES = os.path.join(tmp, "scenes")
+    sketch_server.RUNS = os.path.join(tmp, "runs")
     os.makedirs(sketch_server.SCENES)
     SketchHandler.cfg = argparse.Namespace(
         vlm_url=vlm_url, vlm_model="m", w=34, h=19)
@@ -340,6 +359,94 @@ def test_followup_same_sketch_new_biome_nonzero_temperature():
         assert saved["biome"] == out["biome"]
         assert open(os.path.join(tmp, "scenes", "infer_001.tscn")).read() \
             .startswith("[gd_scene")
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_repair_unburies_doors():
+    # ground occupies row 16 (waterline 17); platform covers rows 10-11
+    spec = json.loads(json.dumps(SPEC))
+    spec["terrain_shapes"].append(
+        {"type": "platform", "row": 10, "col_start": 10, "col_end": 14})
+    spec["save_door"] = {"col": 5, "row": 16, "target_scene": ""}   # in the ground
+    spec["exit_door"] = {"col": 12, "row": 11, "target_scene": ""}  # in the platform
+    out = repair_spec(spec, "infer_000", 34, 19)
+    assert out["save_door"]["row"] == 15   # standing on the ground
+    assert out["exit_door"]["row"] == 9    # standing on the platform
+
+
+def test_harden_adds_enemies_on_free_ground():
+    import random as _random
+    spec = repair_spec(json.loads(json.dumps(SPEC)), "infer_000", 34, 19)
+    assert harden_spec(json.loads(json.dumps(spec)), 1)["enemies"] == spec["enemies"]
+    out = harden_spec(json.loads(json.dumps(spec)), 5, rng=_random.Random(0))
+    added = out["enemies"][len(spec["enemies"]):]
+    assert len(added) == 4                                   # level N -> N-1 extras
+    keep_off = {spec["player_spawn"]["col"],
+                spec["save_door"]["col"], spec["exit_door"]["col"]}
+    for e in added:
+        assert e["row"] == 15                                # on the ground top
+        assert all(abs(e["col"] - k) > 2 for k in keep_off)  # away from spawn/doors
+
+
+def test_followup_biome_and_level_params():
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        _rq.urlopen(_rq.Request(url + "/infer?biome=Desert", data=_tiny_png(),
+                                method="POST"))
+        out = json.loads(_rq.urlopen(_rq.Request(
+            url + "/followup?name=infer_000&biome=Dungeon&level=5",
+            data=b"", method="POST")).read())
+        assert out["ok"] is True and out["biome"] == "Dungeon"  # the game's pick wins
+        saved = json.load(open(os.path.join(tmp, "inbox", "infer_001.json")))
+        assert saved["biome"] == "Dungeon"
+        assert len(saved["enemies"]) == len(SPEC["enemies"]) + 4  # difficulty ramp
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_inference_run_recorded_sketch_plus_specs():
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        png = _tiny_png()
+        _rq.urlopen(_rq.Request(url + "/infer?biome=Desert", data=png,
+                                method="POST"))
+        for _ in range(2):
+            _rq.urlopen(_rq.Request(url + "/followup?name=infer_000",
+                                    data=b"", method="POST"))
+        run = os.path.join(tmp, "runs", "infer_000")
+        assert open(os.path.join(run, "sketch.png"), "rb").read() == png
+        seq = sorted(os.listdir(run))
+        assert seq == ["01_infer_000.json", "02_infer_001.json",
+                       "03_infer_002.json", "sketch.png"]
+        assert json.load(open(os.path.join(run, "01_infer_000.json")))["biome"] \
+            == "Desert"
+        # community/create submissions are not runs — nothing else recorded
+        _rq.urlopen(_rq.Request(url + "/sketch", data=png, method="POST"))
+        assert os.listdir(os.path.join(tmp, "runs")) == ["infer_000"]
+    finally:
+        srv.shutdown(); vlm.shutdown()
+
+
+def test_followup_rebuilds_run_record_after_restart():
+    # run folder lost (server restarted / feature enabled mid-run): the next
+    # follow-up recreates it, pulling the first level's spec from the inbox
+    tmp = tempfile.mkdtemp()
+    vlm, vlm_url = _start_fake_vlm(json.dumps(SPEC))
+    srv, url = _start_sketch_server(vlm_url, tmp)
+    try:
+        _rq.urlopen(_rq.Request(url + "/infer", data=_tiny_png(), method="POST"))
+        import shutil as _sh
+        _sh.rmtree(os.path.join(tmp, "runs"))
+        _rq.urlopen(_rq.Request(url + "/followup?name=infer_000",
+                                data=b"", method="POST"))
+        run = os.path.join(tmp, "runs", "infer_000")
+        assert sorted(os.listdir(run)) == [
+            "01_infer_000.json", "02_infer_001.json", "sketch.png"]
     finally:
         srv.shutdown(); vlm.shutdown()
 

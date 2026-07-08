@@ -34,7 +34,12 @@ invincibility and knockback). Lose all 3 hearts and the level restarts.
   every stat (HP, DMG, SPD, JUMP, DASH, GUARD) and +2 to one random stat.
   Levels persist across the run's levels and are lost on death. Combo swings
   that visibly sweep behind the character (knight, axeman, soldier, templar)
-  also hit behind. Finishing a run's last level shows the You Won screen.
+  also hit behind.
+- **Run counter & defeat** — the HUD counts how many levels deep the run is;
+  losing all hearts ends the run on the You Lost screen with the level
+  reached. Every 7 levels passed, enemies spawn upgraded 1-3 levels each
+  (rolled per enemy, level shown above their hp bar): +1 hp per level, +1
+  damage every 2nd.
 - **Real TileMapLayer level** — built from a 16×16 `TileSet` sliced from the
   GrassLand 47-tile sheet, with per-tile collision. Editor-paintable.
 
@@ -65,12 +70,14 @@ for results.
 - **Story** — the scheduled campaign: `scenes/story_NN_<biome>.tscn`
   (`tools/gen_story.py`), one level per biome, exit doors chaining in order.
 - **Inference** — draw the level *in the game*: a canvas scene with the
-  legend-colored palette the VLM was trained on plus a biome picker. Build
-  sends the PNG to the sketch server, and the generated level plays
-  immediately. While you play it, the game asks the server in the background
-  for a **follow-up level** — the same sketch re-run at temperature 0.8 in a
-  randomly-picked *different* biome — and appends it to the playlist, so the
-  exit door drops you into a fresh variation. Repeat forever.
+  legend-colored palette the VLM was trained on (pen / rect / circle tools,
+  outline or filled) plus a biome picker. Build sends the PNG to the sketch
+  server, and the generated level plays immediately. While you play it, the
+  game asks the server in the background for a **follow-up level** — the same
+  sketch re-run at temperature 0.8 — and appends it to the playlist, so the
+  exit door drops you into a fresh variation. Follow-ups tour every biome
+  before any repeats (each cycle starts from a random one) and each level
+  gains extra enemies, so the endless run keeps getting harder.
 
 ## Sketch → level, live
 
@@ -80,8 +87,8 @@ or on any browser/tablet), and it becomes playable in the running game.
 ```bash
 # 1. serve the fine-tuned Qwen2.5-VL (any OpenAI-compatible endpoint)
 swift deploy --model <checkpoint>            # or: vllm serve <checkpoint>
-# 2. start the sketch server
-python3 tools/sketch_server.py --vlm-model <served-model-name>
+# 2. start the sketch server (model name auto-detected from the endpoint)
+python3 tools/sketch_server.py
 # 3. in the game: main menu -> Inference -> draw -> Build level
 #    (or open http://<pc-ip>:8080 in a browser and draw there)
 ```
@@ -97,7 +104,9 @@ or Stronghold** (`BIOMES` in `tools/tscn_from_json.py`) — and applied after
 the VLM, so one model serves every biome. A **Community** chip appears on the
 game's main menu whenever browser-submitted levels exist — newest first, exit
 doors chaining to older ones. Every submitted sketch is kept (failures
-included) as future training data. Design:
+included) as future training data, and each Inference run also gets a
+self-contained record in `dataset/runs/<first-level>/`: the original sketch
+plus every inference's spec (first level and follow-ups) in play order. Design:
 [`docs/superpowers/specs/2026-07-05-sketch-input-design.md`](docs/superpowers/specs/2026-07-05-sketch-input-design.md),
 [`docs/superpowers/specs/2026-07-07-inference-mode-design.md`](docs/superpowers/specs/2026-07-07-inference-mode-design.md).
 

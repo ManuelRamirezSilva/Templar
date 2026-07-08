@@ -48,6 +48,7 @@ var tips: Array = [60.0]
 var backs: Array = []
 var hitbox_shape: CollisionShape2D
 var stats_label: Label
+var level_label: Label
 
 var attacking := false
 var dead := false
@@ -330,6 +331,15 @@ func _build_hud() -> void:
 	stats_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	stats_label.add_theme_constant_override("outline_size", 12)
 	$HUD.add_child(stats_label)
+	# run progress counter, top-centre: how many levels deep this run is
+	level_label = Label.new()
+	level_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	level_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	level_label.offset_top = 20.0
+	level_label.add_theme_font_size_override("font_size", 34)
+	level_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	level_label.add_theme_constant_override("outline_size", 12)
+	$HUD.add_child(level_label)
 
 
 # Shared AnimatedTextures cropped out of the item sheet into ImageTextures
@@ -459,17 +469,15 @@ func _announce(text: String) -> void:
 
 
 func _die() -> void:
-	Game.coins = 0
-	Game.abilities.clear()   # death costs your powerups; respawn starts clean
-	Game.stat_points.clear()
-	Game.player_level = 0
+	# run over — the lose screen reads the run's tallies, Game.start() resets
+	# them when the next run begins
 	dead = true
 	invincible_t = 999.0
 	hitbox.monitoring = false
 	sprite.play("death")
 	await get_tree().create_timer(1.5).timeout
-	get_tree().paused = false  # a chest pick could be up mid-death; never reload frozen
-	get_tree().reload_current_scene()
+	get_tree().paused = false  # a chest pick could be up mid-death; never leave frozen
+	get_tree().change_scene_to_file("res://scenes/lose.tscn")
 
 
 func _update_hud() -> void:
@@ -477,6 +485,7 @@ func _update_hud() -> void:
 	for i in hearts_box.get_child_count():
 		hearts_box.get_child(i).modulate = Color.WHITE if i < health else Color(0.25, 0.25, 0.25)
 	coin_count.text = str(Game.coins)
+	level_label.text = "LEVEL %d" % (Game.levels_passed + 1)
 	stats_label.text = "- LVL %d (%d/%d)\n- DMG %d\n- SPD %d\n- JUMP %d\n- DASH %.1fs\n- GUARD %.1fs" % [
 		Game.player_level, Game.coins, Game.coins_for_level(Game.player_level + 1),
 		base_damage, speed, max_air_jumps + 1, dash_cooldown, invincible_time]

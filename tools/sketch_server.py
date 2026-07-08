@@ -17,17 +17,20 @@ The biome is chosen on the page and applied after the VLM, so one model serves
 every biome; the user never has to draw the biome into the sketch.
 
 Usage:
-    python3 tools/sketch_server.py --vlm-model <served-model-name> \
+    python3 tools/sketch_server.py \
+        [--vlm-model <served-name>]  # default: auto-detected from /v1/models
         [--vlm-url http://127.0.0.1:8000/v1] [--port 8080] [--w 34 --h 19]
 
 Then open http://<this-machine-ip>:<port> on the tablet (same Wi-Fi).
 """
 import argparse
 import base64
+import glob
 import json
 import os
 import random
 import re
+import shutil
 import sys
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -35,11 +38,14 @@ from urllib.parse import parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_sft_data import SFT_PROMPT
-from tscn_from_json import build_tscn, BIOMES
+from tscn_from_json import build_tscn, BIOMES, PLATFORM_THICKNESS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INBOX = os.path.join(ROOT, "dataset", "inbox")
 SCENES = os.path.join(ROOT, "scenes")
+# One folder per inference run: the original sketch once + every inference's
+# spec in play order (01_infer_005.json, 02_infer_006.json, ...).
+RUNS = os.path.join(ROOT, "dataset", "runs")
 
 
 def extract_json(text):
@@ -60,6 +66,20 @@ def _cell(d, w, h):
         return {"col": _clamp(d["col"], 0, w - 1), "row": _clamp(d["row"], 0, h - 1)}
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def _solid_cells(spec):
+    """Occupied tile set, mirroring tscn_from_json._expand_shapes' fill rules
+    (ground fills down to the waterline, platforms PLATFORM_THICKNESS rows)."""
+    bottom = spec["waterline_row"] - 1
+    solid = set()
+    for s in spec["terrain_shapes"]:
+        r1 = bottom if s["type"] == "ground" else \
+            min(s["row"] + PLATFORM_THICKNESS - 1, bottom)
+        for c in range(s["col_start"], s["col_end"] + 1):
+            for r in range(s["row"], r1 + 1):
+                solid.add((c, r))
+    return solid
 
 
 def repair_spec(spec, name, w, h, biome="GrassLand"):
@@ -112,6 +132,32 @@ def repair_spec(spec, name, w, h, biome="GrassLand"):
         c = _cell(spec.get(key) or {}, w, h)
         c = c or {"col": default_col, "row": spec["player_spawn"]["row"]}
         spec[key] = {**c, "target_scene": ""}
+
+    # a door predicted inside terrain would be buried in the floor — raise it
+    # to the first free cell above its column's terrain so it stands on top
+    solid = _solid_cells(spec)
+    for key in ("save_door", "exit_door"):
+        d = spec[key]
+        while (d["col"], d["row"]) in solid and d["row"] > 0:
+            d["row"] -= 1
+    return spec
+
+
+def harden_spec(spec, level, rng=random):
+    """Endless-mode difficulty ramp: level N gains N-1 extra enemies (capped)
+    dropped on random free walkable tops, away from the spawn and both doors."""
+    extra = min(max(level - 1, 0), 10)  # ponytail: flat cap; scale hp too if 10 feels easy
+    if not extra:
+        return spec
+    solid = _solid_cells(spec)
+    keep_off = {spec["player_spawn"]["col"],
+                spec["save_door"]["col"], spec["exit_door"]["col"]}
+    spots = sorted({(c, s["row"] - 1) for s in spec["terrain_shapes"]
+                    for c in range(s["col_start"], s["col_end"] + 1)
+                    if s["row"] > 0 and (c, s["row"] - 1) not in solid
+                    and all(abs(c - k) > 2 for k in keep_off)})
+    for c, r in rng.sample(spots, min(extra, len(spots))):
+        spec["enemies"].append({"col": c, "row": r})
     return spec
 
 
@@ -127,6 +173,37 @@ def next_name(inbox=None, prefix="community"):
     return "%s_%03d" % (prefix, n)
 
 
+def _run_dir_for(name):
+    """The run folder whose level sequence contains `name`, else None.
+    Stateless on purpose: survives server restarts by scanning the files."""
+    for d in glob.glob(os.path.join(RUNS, "*")):
+        if glob.glob(os.path.join(d, "[0-9][0-9]_%s.json" % name)):
+            return d
+    return None
+
+
+def save_run_level(first_of, level_name, png, spec):
+    """Record `level_name` in the run that starts at (or contains) `first_of`:
+    dataset/runs/<first-level>/ gets sketch.png once and NN_<level>.json per
+    inference, numbered in play order."""
+    d = _run_dir_for(first_of)
+    if d is None:
+        d = os.path.join(RUNS, first_of)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "sketch.png"), "wb") as f:
+            f.write(png)
+        # a follow-up for a run started before the server (re)started: pull the
+        # first level's spec from the inbox so the sequence stays complete
+        src = os.path.join(INBOX, first_of + ".json")
+        if first_of != level_name and os.path.exists(src):
+            shutil.copy(src, os.path.join(d, "01_%s.json" % first_of))
+    if level_name != first_of or not glob.glob(
+            os.path.join(d, "[0-9][0-9]_%s.json" % level_name)):
+        seq = len(glob.glob(os.path.join(d, "[0-9][0-9]_*.json"))) + 1
+        with open(os.path.join(d, "%02d_%s.json" % (seq, level_name)), "w") as f:
+            json.dump(spec, f, indent=1)
+
+
 def sft_prompt(w, h):
     # Same substitution make_sft_data uses at train time — keep in lockstep.
     return SFT_PROMPT.replace("{W}", str(w)).replace("{H}", str(h))
@@ -135,6 +212,13 @@ def sft_prompt(w, h):
 # Follow-up levels re-run the VLM on the same sketch; temperature > 0 is what
 # makes the layout come out different. Tune if follow-ups look too samey/wild.
 FOLLOWUP_TEMPERATURE = 0.8
+
+
+def detect_model(vlm_url):
+    """First served model id from <vlm_url>/models — saves guessing the name
+    vLLM/swift picked (often the full checkpoint path)."""
+    with urllib.request.urlopen(vlm_url.rstrip("/") + "/models", timeout=10) as r:
+        return json.load(r)["data"][0]["id"]
 
 
 def call_vlm(vlm_url, model, png_bytes, w, h, timeout=120, temperature=0):
@@ -410,18 +494,22 @@ class SketchHandler(BaseHTTPRequestHandler):
                 json.dump(spec, f, indent=1)
             with open(os.path.join(SCENES, name + ".tscn"), "w") as f:
                 f.write(build_tscn(spec))
+            if prefix == "infer":  # inference runs get a per-run record
+                save_run_level(name, name, png, spec)
         except Exception as e:  # surfaced to the tablet, server keeps running
             return self._send(200, json.dumps(
                 {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}))
         self._send(200, json.dumps({"ok": True, "name": name}))
 
     def _do_followup(self, query):
-        """POST /followup?name=infer_NNN — the game calls this in the background
-        while the player plays level `name`: re-run the VLM on the same sketch at
-        FOLLOWUP_TEMPERATURE (so the layout varies) and rebuild in a randomly
-        picked *different* biome. The new level chains after `name` in the
-        game's playlist."""
-        name = parse_qs(query).get("name", [""])[0]
+        """POST /followup?name=infer_NNN[&biome=X][&level=N] — the game calls
+        this in the background while the player plays level `name`: re-run the
+        VLM on the same sketch at FOLLOWUP_TEMPERATURE (so the layout varies)
+        and rebuild in `biome` (the game cycles through unplayed biomes; if
+        absent, a random different one). `level` is the run's level counter —
+        higher levels get extra enemies (harden_spec)."""
+        qs = parse_qs(query)
+        name = qs.get("name", [""])[0]
         png_path = os.path.join(INBOX, name + ".png")
         if not re.fullmatch(r"[a-z]+_\d+", name) or not os.path.exists(png_path):
             return self._send(400, json.dumps(
@@ -433,7 +521,13 @@ class SketchHandler(BaseHTTPRequestHandler):
                 prev_biome = json.load(f).get("biome", "GrassLand")
         except (OSError, ValueError):
             prev_biome = "GrassLand"
-        biome = random.choice([b for b in BIOMES if b != prev_biome])
+        biome = qs.get("biome", [""])[0]
+        if biome not in BIOMES:
+            biome = random.choice([b for b in BIOMES if b != prev_biome])
+        try:
+            level = int(qs.get("level", ["0"])[0])
+        except ValueError:
+            level = 0
         new_name = next_name(prefix="infer")
         with open(os.path.join(INBOX, new_name + ".png"), "wb") as f:
             f.write(png)   # copy claims the NNN slot and keeps sketch<->level pairing
@@ -441,12 +535,13 @@ class SketchHandler(BaseHTTPRequestHandler):
             reply = call_vlm(self.cfg.vlm_url, self.cfg.vlm_model, png,
                              self.cfg.w, self.cfg.h,
                              temperature=FOLLOWUP_TEMPERATURE)
-            spec = repair_spec(extract_json(reply), new_name, self.cfg.w,
-                               self.cfg.h, biome)
+            spec = harden_spec(repair_spec(extract_json(reply), new_name,
+                                           self.cfg.w, self.cfg.h, biome), level)
             with open(os.path.join(INBOX, new_name + ".json"), "w") as f:
                 json.dump(spec, f, indent=1)
             with open(os.path.join(SCENES, new_name + ".tscn"), "w") as f:
                 f.write(build_tscn(spec))
+            save_run_level(name, new_name, png, spec)  # chain into `name`'s run
         except Exception as e:
             return self._send(200, json.dumps(
                 {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}))
@@ -476,11 +571,21 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--vlm-url", default="http://127.0.0.1:8000/v1")
-    ap.add_argument("--vlm-model", required=True)
+    ap.add_argument("--vlm-model", default=None,
+                    help="served model name; default: first id in <vlm-url>/models")
     ap.add_argument("--w", type=int, default=34)
     ap.add_argument("--h", type=int, default=19)
-    SketchHandler.cfg = ap.parse_args()
-    srv = ThreadingHTTPServer(("0.0.0.0", SketchHandler.cfg.port), SketchHandler)
+    cfg = ap.parse_args()
+    if not cfg.vlm_model:
+        try:
+            cfg.vlm_model = detect_model(cfg.vlm_url)
+        except Exception as e:
+            sys.exit("cannot reach the VLM at %s (%s)\nstart it first "
+                     "(vllm serve / swift deploy), or pass --vlm-model"
+                     % (cfg.vlm_url, e))
+    print("VLM: %s @ %s" % (cfg.vlm_model, cfg.vlm_url))
+    SketchHandler.cfg = cfg
+    srv = ThreadingHTTPServer(("0.0.0.0", cfg.port), SketchHandler)
     print("sketch server: open http://<this-machine-ip>:%d on the tablet"
           % SketchHandler.cfg.port)
     srv.serve_forever()

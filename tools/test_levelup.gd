@@ -13,6 +13,7 @@ func _ready() -> void:
 	Game.player_level = 0
 	Game.stat_points = {}
 	Game.abilities = {}
+	Game.levels_passed = 0
 	add_child(load("res://scenes/level002.tscn").instantiate())
 	await get_tree().create_timer(0.3).timeout
 	var player: CharacterBody2D = get_tree().get_first_node_in_group("player")
@@ -77,6 +78,20 @@ func _ready() -> void:
 	enemy.die()
 	await get_tree().process_frame  # coin is added deferred
 	_assert(_coin_count() == before + 1, "dead enemy dropped a coin")
+	_assert(enemy.level == 1, "no levels passed -> level-1 enemy")
+
+	# every 7 levels passed, enemies spawn 1-3 levels stronger per tier
+	Game.levels_passed = 7
+	var e2 := (load("res://scenes/enemy.tscn") as PackedScene).instantiate()
+	add_child(e2)
+	e2.global_position = Vector2(4000.0, -4000.0)
+	await get_tree().process_frame
+	_assert(e2.level >= 2 and e2.level <= 4, "one tier -> level 2-4, got %d" % e2.level)
+	_assert(e2.max_health == e2.cfg.hp + e2.level - 1, "upgraded hp follows level")
+	var lv_labels: Array = e2.bar.get_children().filter(func(n): return n is Label)
+	_assert(lv_labels.size() == 1 and lv_labels[0].text == "Lv %d" % e2.level,
+		"enemy level shown above the hp bar")
+	Game.levels_passed = 0
 
 	print("levelup test: PASS")
 	get_tree().quit(0)

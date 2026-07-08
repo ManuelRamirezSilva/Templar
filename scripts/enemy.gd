@@ -17,6 +17,7 @@ var dmg_w := 52.0
 var speed := 70.0
 var health := 2
 var max_health := 2
+var level := 1
 var bar: Node2D
 var bar_fill: ColorRect
 var damage := 1
@@ -37,6 +38,13 @@ func _ready() -> void:
 	health = cfg.hp
 	max_health = health
 	damage = cfg.get("damage", 1)
+	# every 7 levels the run passes, enemies spawn upgraded: each tier adds a
+	# random 1-3 levels (rolled per enemy). A level = +1 hp; every 2nd, +1 dmg.
+	for _t in int(Game.levels_passed / 7.0):
+		level += randi_range(1, 3)
+	health += level - 1
+	max_health = health
+	damage += int((level - 1) / 2.0)
 	_build_bar()
 	behavior = cfg.get("behavior", "wander")
 	# contact box sized to this mob's sprite (roster dmg_w)
@@ -109,9 +117,20 @@ func _physics_process(delta: float) -> void:
 		sprite.play("idle")
 
 
-# small hp bar above the head; always visible so mobs read at a glance
+# small hp bar above the head; always visible so mobs read at a glance.
+# The enemy's level sits right above it.
 func _build_bar() -> void:
 	bar = Node2D.new()
+	var lv := Label.new()
+	lv.text = "Lv %d" % level
+	lv.position = Vector2(-24, -108)
+	lv.size = Vector2(48, 20)
+	lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lv.add_theme_font_size_override("font_size", 13)
+	lv.add_theme_color_override("font_outline_color", Color.BLACK)
+	lv.add_theme_constant_override("outline_size", 6)
+	lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(lv)
 	var bg := ColorRect.new()
 	bg.color = Color(0, 0, 0, 0.7)
 	bg.size = Vector2(48, 7)

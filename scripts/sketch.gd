@@ -24,15 +24,13 @@ const LEGEND_HELP := [
 	["exit door / water", "door arch at the goal"],
 	["exit door / water", "water: wavy line along the bottom"],
 ]
-# Keep in sync with BIOMES in tools/tscn_from_json.py.
-const BIOMES := ["GrassLand", "Desert", "SnowLand", "Dungeon", "Cave",
-	"Factory", "Stronghold"]
-
 var _color: Color = LEGEND["terrain"]
 var _erasing := false
 var _tool := "pen"  # pen | rect | circle
+var _fill := false  # rect/circle: filled shape instead of outline
 var _start := Vector2.ZERO
 var _line: Line2D = null
+var _poly: Polygon2D = null
 
 var _status: Label
 var _biome: OptionButton
@@ -56,6 +54,12 @@ func _ready() -> void:
 		tb.button_pressed = t == "pen"
 		tb.toggled.connect(func(on: bool): if on: _tool = t)
 		bar.add_child(tb)
+	var fill := Button.new()
+	fill.text = "Fill"
+	fill.add_theme_font_size_override("font_size", 16)
+	fill.toggle_mode = true
+	fill.toggled.connect(func(on: bool): _fill = on)
+	bar.add_child(fill)
 	var colors := ButtonGroup.new()
 	var first := true
 	for cname in LEGEND:
@@ -82,7 +86,7 @@ func _ready() -> void:
 	_add_button("Clear", _clear)
 	_biome = OptionButton.new()
 	_biome.add_theme_font_size_override("font_size", 16)
-	for b in BIOMES:
+	for b in Game.BIOMES:
 		_biome.add_item(b)
 	bar.add_child(_biome)
 	_build_btn = _add_button("Build", _build)
@@ -173,6 +177,12 @@ func _canvas_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			_start = e.position
+			if _tool != "pen" and _fill:
+				_poly = Polygon2D.new()
+				_poly.color = Color.WHITE if _erasing else _color
+				_poly.polygon = _shape_points(e.position)
+				strokes.add_child(_poly)
+				return
 			_line = Line2D.new()
 			_line.width = _width.value * (4.0 if _erasing else 1.0)
 			_line.default_color = Color.WHITE if _erasing else _color
@@ -183,30 +193,35 @@ func _canvas_input(e: InputEvent) -> void:
 				_line.add_point(e.position)
 				_line.add_point(e.position + Vector2(0.01, 0))  # a click leaves a dot
 			else:
-				_shape_points(_line, e.position)
+				_line.points = _shape_points(e.position)
 			strokes.add_child(_line)
 		else:
 			_line = null
-	elif e is InputEventMouseMotion and _line:
-		if _tool == "pen":
+			_poly = null
+	elif e is InputEventMouseMotion:
+		if _poly:
+			_poly.polygon = _shape_points(e.position)
+		elif _line and _tool == "pen":
 			_line.add_point(e.position)
-		else:
-			_shape_points(_line, e.position)
+		elif _line:
+			_line.points = _shape_points(e.position)
 
 
-# Rect/circle live preview: rebuild the outline between the drag corners.
-func _shape_points(l: Line2D, cur: Vector2) -> void:
-	l.clear_points()
+# Rect/circle live preview: the outline (or fill polygon) between the drag
+# corners, rebuilt every motion event.
+func _shape_points(cur: Vector2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
 	var r := Rect2(_start, cur - _start).abs()
 	if _tool == "rect":
 		for p in [r.position, Vector2(r.end.x, r.position.y), r.end,
 				Vector2(r.position.x, r.end.y), r.position]:
-			l.add_point(p)
+			pts.append(p)
 	else:  # ellipse inscribed in the drag box
 		var c := r.get_center()
 		for i in 49:
 			var a := TAU * i / 48.0
-			l.add_point(c + Vector2(cos(a) * r.size.x, sin(a) * r.size.y) * 0.5)
+			pts.append(c + Vector2(cos(a) * r.size.x, sin(a) * r.size.y) * 0.5)
+	return pts
 
 
 func _undo() -> void:
@@ -245,6 +260,9 @@ func _build() -> void:
 		return
 	var q: Array[String] = ["res://scenes/%s.tscn" % body["name"]]
 	Game.queued_levels = q
+	# seed the biome cycle: follow-ups tour the not-yet-played biomes
+	Game.biomes_played.clear()
+	Game.biomes_played.append(biome)
 	get_tree().change_scene_to_file("res://scenes/select.tscn")
 
 
