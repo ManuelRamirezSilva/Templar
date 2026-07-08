@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.2.1)  7 JUL 2026 18:27
+This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.2.1)  8 JUL 2026 16:55
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -465,24 +465,24 @@ File: l3backend-pdftex.def 2022-01-12 L3 backend support: PDF output (pdfTeX)
 (./main.aux)
 \openout1 = `main.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 40.
-LaTeX Font Info:    ... okay on input line 40.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 40.
-LaTeX Font Info:    ... okay on input line 40.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 40.
-LaTeX Font Info:    ... okay on input line 40.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 40.
-LaTeX Font Info:    ... okay on input line 40.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 40.
-LaTeX Font Info:    ... okay on input line 40.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 40.
-LaTeX Font Info:    ... okay on input line 40.
-LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 40.
-LaTeX Font Info:    ... okay on input line 40.
-LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 40.
-LaTeX Font Info:    ... okay on input line 40.
-LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 40.
-LaTeX Font Info:    ... okay on input line 40.
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 41.
+LaTeX Font Info:    ... okay on input line 41.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 41.
+LaTeX Font Info:    ... okay on input line 41.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 41.
+LaTeX Font Info:    ... okay on input line 41.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 41.
+LaTeX Font Info:    ... okay on input line 41.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 41.
+LaTeX Font Info:    ... okay on input line 41.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 41.
+LaTeX Font Info:    ... okay on input line 41.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 41.
+LaTeX Font Info:    ... okay on input line 41.
+LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 41.
+LaTeX Font Info:    ... okay on input line 41.
+LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 41.
+LaTeX Font Info:    ... okay on input line 41.
 
 -- Lines per column: 56 (exact).
 (/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
@@ -512,7 +512,7 @@ Package caption Info: float package is loaded.
 Package caption Info: hyperref package is loaded.
 Package caption Info: listings package is loaded.
 Package caption Info: End \AtBeginDocument code.
-Package hyperref Info: Link coloring OFF on input line 40.
+Package hyperref Info: Link coloring OFF on input line 41.
 
 (/usr/share/texlive/texmf-dist/tex/latex/hyperref/nameref.sty
 Package: nameref 2021-04-02 v2.47 Cross-referencing by name of section
@@ -525,88 +525,142 @@ Package: gettitlestring 2019/12/15 v1.6 Cleanup title references (HO)
 )
 \c@section@level=\count310
 )
-LaTeX Info: Redefining \ref on input line 40.
-LaTeX Info: Redefining \pageref on input line 40.
-LaTeX Info: Redefining \nameref on input line 40.
+LaTeX Info: Redefining \ref on input line 41.
+LaTeX Info: Redefining \pageref on input line 41.
+LaTeX Info: Redefining \nameref on input line 41.
 
 (./main.out) (./main.out)
 \@outlinefile=\write3
 \openout3 = `main.out'.
 
 \c@lstlisting=\count311
-LaTeX Font Info:    Trying to load font information for T1+pcr on input line 96
+LaTeX Font Info:    Trying to load font information for T1+pcr on input line 46
 .
 
 (/usr/share/texlive/texmf-dist/tex/latex/psnfss/t1pcr.fd
 File: t1pcr.fd 2001/06/04 font definitions for T1/pcr.
-) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}
+)
+LaTeX Font Info:    Trying to load font information for U+msa on input line 58.
 
-
-] [2]
-LaTeX Font Info:    Trying to load font information for U+msa on input line 209
-.
 
 (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd
 File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 209
-.
+LaTeX Font Info:    Trying to load font information for U+msb on input line 58.
+
 
 (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 )
-<figs/sketch_style_0.png, id=164, 1027.84pt x 578.16pt>
+<figs/QLORA.png, id=101, 604.2575pt x 445.665pt>
+File: figs/QLORA.png Graphic file (type png)
+<use figs/QLORA.png>
+Package pdftex.def Info: figs/QLORA.png  used on input line 64.
+(pdftex.def)             Requested size: 252.0pt x 185.85876pt.
+ [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}
+
+
+ <./figs/QLORA.png>]
+Package hyperref Info: bookmark level for unknown lstlisting defaults to 0 on i
+nput line 84.
+ [2]
+<figs/sketch_style_0.png, id=150, 1027.84pt x 578.16pt>
 File: figs/sketch_style_0.png Graphic file (type png)
 <use figs/sketch_style_0.png>
-Package pdftex.def Info: figs/sketch_style_0.png  used on input line 251.
+Package pdftex.def Info: figs/sketch_style_0.png  used on input line 139.
 (pdftex.def)             Requested size: 123.48138pt x 69.4556pt.
-<figs/sketch_style_1.png, id=165, 1027.84pt x 578.16pt>
+<figs/sketch_style_1.png, id=151, 1027.84pt x 578.16pt>
 File: figs/sketch_style_1.png Graphic file (type png)
 <use figs/sketch_style_1.png>
-Package pdftex.def Info: figs/sketch_style_1.png  used on input line 252.
+Package pdftex.def Info: figs/sketch_style_1.png  used on input line 140.
 (pdftex.def)             Requested size: 123.48138pt x 69.4556pt.
-<figs/sketch_style_11.png, id=166, 1027.84pt x 578.16pt>
+<figs/sketch_style_11.png, id=152, 1027.84pt x 578.16pt>
 File: figs/sketch_style_11.png Graphic file (type png)
 <use figs/sketch_style_11.png>
-Package pdftex.def Info: figs/sketch_style_11.png  used on input line 253.
+Package pdftex.def Info: figs/sketch_style_11.png  used on input line 141.
 (pdftex.def)             Requested size: 123.48138pt x 69.4556pt.
-<figs/sketch_style_2.png, id=167, 1027.84pt x 578.16pt>
+<figs/sketch_style_2.png, id=153, 1027.84pt x 578.16pt>
 File: figs/sketch_style_2.png Graphic file (type png)
 <use figs/sketch_style_2.png>
-Package pdftex.def Info: figs/sketch_style_2.png  used on input line 254.
+Package pdftex.def Info: figs/sketch_style_2.png  used on input line 142.
 (pdftex.def)             Requested size: 123.48138pt x 69.4556pt.
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [3]
-Underfull \hbox (badness 10000) in paragraph at lines 285--288
-[]\T1/ptm/m/n/10 La úl-tima pieza de la metodología es el script
+ [3 <./figs/sketch_style_0.png (PNG copy)> <./figs/sketch_style_1.png (PNG copy
+)> <./figs/sketch_style_11.png (PNG copy)> <./figs/sketch_style_2.png (PNG copy
+)>]
+Underfull \hbox (badness 10000) in paragraph at lines 229--230
+[][]\T1/ptm/b/n/10 [PENDIENTE: in-cor-po-rar las métri-cas agre-
  []
 
 
-Underfull \hbox (badness 2065) in paragraph at lines 285--288
-\T1/pcr/m/n/10 tscn_from_json.py\T1/ptm/m/n/10 , que con-vierte el JSON de un
+Underfull \hbox (badness 10000) in paragraph at lines 229--230
+\T1/ptm/b/n/10 gadas de \T1/pcr/b/n/10 eval_vlm.py \T1/ptm/b/n/10 so-bre \T1/pc
+r/b/n/10 test.jsonl\T1/ptm/b/n/10 ,
  []
 
-[4 <./figs/sketch_style_0.png (PNG copy)> <./figs/sketch_style_1.png (PNG copy)
-> <./figs/sketch_style_11.png (PNG copy)> <./figs/sketch_style_2.png (PNG copy)
->] [5]
-Underfull \hbox (badness 3209) in paragraph at lines 383--384
-[]\T1/ptm/m/n/10 Como se dijo, la eval-u-ación cor-rió en la máquina
+
+Underfull \hbox (badness 4995) in paragraph at lines 229--230
+\T1/pcr/b/n/10 test_style.jsonl \T1/ptm/b/n/10 y el sub-con-junto \T1/pcr/b/n/1
+0 spiky \T1/ptm/b/n/10 de
  []
 
-<boceto.png, id=197, 1273.75874pt x 661.47125pt>
+<boceto.png, id=170, 1273.75874pt x 661.47125pt>
 File: boceto.png Graphic file (type png)
 <use boceto.png>
-Package pdftex.def Info: boceto.png  used on input line 391.
+Package pdftex.def Info: boceto.png  used on input line 237.
 (pdftex.def)             Requested size: 252.0pt x 130.85866pt.
+[4 <./boceto.png>]
+<dataset/run/runsketch.png, id=186, 1027.84pt x 578.16pt>
+File: dataset/run/runsketch.png Graphic file (type png)
+<use dataset/run/runsketch.png>
+Package pdftex.def Info: dataset/run/runsketch.png  used on input line 251.
+(pdftex.def)             Requested size: 123.48138pt x 69.4556pt.
+<dataset/run/run1.png, id=187, 1638.12pt x 1011.78pt>
+File: dataset/run/run1.png Graphic file (type png)
+<use dataset/run/run1.png>
+Package pdftex.def Info: dataset/run/run1.png  used on input line 252.
+(pdftex.def)             Requested size: 123.48138pt x 76.26617pt.
+<dataset/run/run2.png, id=188, 1638.12pt x 1011.78pt>
+File: dataset/run/run2.png Graphic file (type png)
+<use dataset/run/run2.png>
+Package pdftex.def Info: dataset/run/run2.png  used on input line 253.
+(pdftex.def)             Requested size: 123.48138pt x 76.26617pt.
+<dataset/run/run3.png, id=189, 1638.12pt x 1011.78pt>
+File: dataset/run/run3.png Graphic file (type png)
+<use dataset/run/run3.png>
+Package pdftex.def Info: dataset/run/run3.png  used on input line 254.
+(pdftex.def)             Requested size: 123.48138pt x 76.26617pt.
+<dataset/run/run4.png, id=190, 1638.12pt x 1011.78pt>
+File: dataset/run/run4.png Graphic file (type png)
+<use dataset/run/run4.png>
+Package pdftex.def Info: dataset/run/run4.png  used on input line 255.
+(pdftex.def)             Requested size: 123.48138pt x 76.26617pt.
+<dataset/run/run5.png, id=191, 1638.12pt x 1011.78pt>
+File: dataset/run/run5.png Graphic file (type png)
+<use dataset/run/run5.png>
+Package pdftex.def Info: dataset/run/run5.png  used on input line 256.
+(pdftex.def)             Requested size: 123.48138pt x 76.26617pt.
+<dataset/run/run6.png, id=192, 1638.12pt x 1011.78pt>
+File: dataset/run/run6.png Graphic file (type png)
+<use dataset/run/run6.png>
+Package pdftex.def Info: dataset/run/run6.png  used on input line 257.
+(pdftex.def)             Requested size: 123.48138pt x 76.26617pt.
+<dataset/run/run7.png, id=193, 1638.12pt x 1011.78pt>
+File: dataset/run/run7.png Graphic file (type png)
+<use dataset/run/run7.png>
+Package pdftex.def Info: dataset/run/run7.png  used on input line 258.
+(pdftex.def)             Requested size: 123.48138pt x 76.26617pt.
 
-Underfull \vbox (badness 1107) has occurred while \output is active []
-
- [6 <./boceto.png>] [7]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
+ [5 <./dataset/run/runsketch.png> <./dataset/run/run1.png> <./dataset/run/run2.
+png> <./dataset/run/run3.png> <./dataset/run/run4.png> <./dataset/run/run5.png>
+ <./dataset/run/run6.png> <./dataset/run/run7.png>]
+Underfull \hbox (badness 1902) in paragraph at lines 280--281
+[]\T1/pcr/m/n/10 /followup\T1/ptm/m/n/10 : la con-tin-uación gen-er-ada en se-g
+undo
+ []
 
+[6]
 
 ** Conference Paper **
 Before submitting the final camera ready copy, remember to:
@@ -618,31 +672,36 @@ Before submitting the final camera ready copy, remember to:
  uses only Type 1 fonts and that every step in the generation
  process uses the appropriate paper size.
 
-[8] (./main.aux)
+[7
+
+] (./main.aux)
 Package rerunfilecheck Info: File `main.out' has not changed.
-(rerunfilecheck)             Checksum: 6E19E2F98FB160D69D7BAFEC2F9916EA;4021.
+(rerunfilecheck)             Checksum: D1C6C42F20CE9BD6637012A1931B7D71;4289.
  ) 
 Here is how much of TeX's memory you used:
- 14096 strings out of 480185
- 220445 string characters out of 5894214
- 681386 words of memory out of 5000000
- 31781 multiletter control sequences out of 15000+600000
+ 14144 strings out of 480185
+ 221573 string characters out of 5894214
+ 667505 words of memory out of 5000000
+ 31840 multiletter control sequences out of 15000+600000
  577759 words of font info for 145 fonts, out of 8000000 for 9000
  40 hyphenation exceptions out of 8191
- 60i,9n,63p,1646b,1215s stack positions out of 5000i,500n,10000p,200000b,80000s
+ 60i,9n,63p,1437b,1296s stack positions out of 5000i,500n,10000p,200000b,80000s
 {/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.enc}</usr/share/texliv
-e/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf
--dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/
-fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/t
-ype1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/type1/ur
-w/courier/ucrb8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/courier/ucr
-r8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/s
-hare/texlive/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/te
-xmf-dist/fonts/type1/urw/times/utmri8a.pfb>
-Output written on main.pdf (8 pages, 385380 bytes).
+e/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texm
+f-dist/fonts/type1/public/amsfonts/cm/cmmi7.pfb></usr/share/texlive/texmf-dist/
+fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/t
+ype1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/p
+ublic/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/a
+msfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts
+/symbols/msbm10.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/courier/ucrb
+8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/courier/ucrr8a.pfb></usr/
+share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/texlive/t
+exmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist/fonts
+/type1/urw/times/utmri8a.pfb>
+Output written on main.pdf (7 pages, 681650 bytes).
 PDF statistics:
- 281 PDF objects out of 1000 (max. 8388607)
- 243 compressed objects within 3 object streams
- 88 named destinations out of 1000 (max. 500000)
- 202 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 282 PDF objects out of 1000 (max. 8388607)
+ 230 compressed objects within 3 object streams
+ 67 named destinations out of 1000 (max. 500000)
+ 255 words of extra memory for PDF output out of 10000 (max. 10000000)
 
