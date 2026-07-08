@@ -34,12 +34,31 @@
 \newcommand{\todo}[1]{\textcolor{red}{\textbf{[PENDIENTE: #1]}}}
 \renewcommand{\lstlistingname}{Listado}
 
-\title{Integración de VLM fine-tuned y generación procedimental para el diseño de niveles a partir de bocetos.}
-\author{Manuel Ramírez Silva y Felipe Laffaye}
-\date{}
+\title{Integración de VLM fine-tuned y generación procedimental para el diseño de niveles a partir de bocetos}
+
+\author{\IEEEauthorblockN{Manuel Ramírez Silva}
+\IEEEauthorblockA{\textit{Departamento de Ingeniería} \\
+\textit{Universidad de San Andrés}\\
+Buenos Aires, Argentina \\
+mramirezsilva@udesa.edu.ar}
+\and
+\IEEEauthorblockN{Felipe Laffaye}
+\IEEEauthorblockA{\textit{Departamento de Ingeniería} \\
+\textit{Universidad de San Andrés}\\
+Buenos Aires, Argentina \\
+flaffaye@udesa.edu.ar}
+}
 
 \begin{document}
 \maketitle
+
+\begin{abstract}
+Presentamos Templar, un videojuego platformer 2D cuyos niveles se generan a partir de bocetos dibujados a mano por el jugador. Un modelo de visión-lenguaje (Qwen2.5-VL de 7 mil millones de parámetros), ajustado con QLoRA sobre un conjunto de datos sintético de pares boceto-especificación, traduce el dibujo a una descripción JSON del nivel, y un convertidor determinístico la transforma en una escena jugable de Godot. El conjunto de datos se construye con un generador procedural de ocho arquetipos y un renderizador de bocetos con un banco de estilos, cuyas variantes comparten la misma etiqueta para inducir una lectura invariante al estilo del dibujo. La evaluación cubre tres ejes de generalización (contenido nuevo, estilo nuevo y ambos combinados), una prueba con un boceto real y una partida completa en el modo de inferencia integrado al juego, en la que un único dibujo encadena niveles en los siete biomas mediante muestreo con temperatura.
+\end{abstract}
+
+\begin{IEEEkeywords}
+modelos de visión-lenguaje, QLoRA, ajuste fino eficiente en parámetros, generación procedural de contenido, videojuegos, Godot
+\end{IEEEkeywords}
 
 \section{Introducción y trasfondo teórico}
 
