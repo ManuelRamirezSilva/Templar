@@ -133,13 +133,22 @@ def repair_spec(spec, name, w, h, biome="GrassLand"):
         c = c or {"col": default_col, "row": spec["player_spawn"]["row"]}
         spec[key] = {**c, "target_scene": ""}
 
-    # a door predicted inside terrain would be buried in the floor — raise it
-    # to the first free cell above its column's terrain so it stands on top
+    # doors must stand ON the terrain, neither inside it nor floating above:
+    # raise a buried door out of the mass, then drop it until it rests on the
+    # surface below (VLM door rows are often off by one on hand-drawn
+    # sketches). A door over a hole — no terrain anywhere below in its
+    # column — keeps its predicted row.
     solid = _solid_cells(spec)
+    bottom = spec["waterline_row"] - 1
     for key in ("save_door", "exit_door"):
         d = spec[key]
         while (d["col"], d["row"]) in solid and d["row"] > 0:
             d["row"] -= 1
+        row = d["row"]
+        while row < bottom and (d["col"], row + 1) not in solid:
+            row += 1
+        if (d["col"], row + 1) in solid:
+            d["row"] = row
     return spec
 
 

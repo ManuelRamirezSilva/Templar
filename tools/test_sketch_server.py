@@ -363,16 +363,30 @@ def test_followup_same_sketch_new_biome_nonzero_temperature():
         srv.shutdown(); vlm.shutdown()
 
 
-def test_repair_unburies_doors():
-    # ground occupies row 16 (waterline 17); platform covers rows 10-11
+def test_repair_snaps_doors_onto_terrain():
+    # ground occupies row 16 (waterline 17); platform covers rows 10-11.
+    # Doors on terrain end at surface_row - 1 (like the dataset convention),
+    # whether predicted buried inside the mass or floating above it.
+    def doors(save, exit_):
+        spec = json.loads(json.dumps(SPEC))
+        spec["terrain_shapes"].append(
+            {"type": "platform", "row": 10, "col_start": 10, "col_end": 14})
+        spec["save_door"] = {"col": save[0], "row": save[1], "target_scene": ""}
+        spec["exit_door"] = {"col": exit_[0], "row": exit_[1], "target_scene": ""}
+        out = repair_spec(spec, "infer_000", 34, 19)
+        return out["save_door"]["row"], out["exit_door"]["row"]
+
+    assert doors((5, 16), (12, 11)) == (15, 9)   # buried -> raised out
+    assert doors((5, 14), (12, 7)) == (15, 9)    # floating -> dropped down
+    assert doors((5, 15), (12, 9)) == (15, 9)    # already correct -> untouched
+    # a door drawn above the ground under a platform lands on the ground
+    assert doors((10, 13), (12, 9))[0] == 15
+    # over a hole (no terrain anywhere in the column): predicted row kept
     spec = json.loads(json.dumps(SPEC))
-    spec["terrain_shapes"].append(
-        {"type": "platform", "row": 10, "col_start": 10, "col_end": 14})
-    spec["save_door"] = {"col": 5, "row": 16, "target_scene": ""}   # in the ground
-    spec["exit_door"] = {"col": 12, "row": 11, "target_scene": ""}  # in the platform
-    out = repair_spec(spec, "infer_000", 34, 19)
-    assert out["save_door"]["row"] == 15   # standing on the ground
-    assert out["exit_door"]["row"] == 9    # standing on the platform
+    spec["terrain_shapes"] = [
+        {"type": "ground", "row": 16, "col_start": 0, "col_end": 15}]
+    spec["exit_door"] = {"col": 20, "row": 5, "target_scene": ""}
+    assert repair_spec(spec, "infer_000", 34, 19)["exit_door"]["row"] == 5
 
 
 def test_harden_adds_enemies_on_free_ground():
