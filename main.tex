@@ -53,8 +53,14 @@ flaffaye@udesa.edu.ar}
 \maketitle
 
 \begin{abstract}
-Presentamos Templar, un videojuego platformer 2D cuyos niveles se generan a partir de bocetos dibujados a mano por el jugador. Un modelo de visión-lenguaje (Qwen2.5-VL de 7 mil millones de parámetros), ajustado con QLoRA sobre un conjunto de datos sintético de pares boceto-especificación, traduce el dibujo a una descripción JSON del nivel, y un convertidor determinístico la transforma en una escena jugable de Godot. El conjunto de datos se construye con un generador procedural de ocho arquetipos y un renderizador de bocetos con un banco de estilos, cuyas variantes comparten la misma etiqueta para inducir una lectura invariante al estilo del dibujo. La evaluación cubre dos ejes de generalización (niveles no vistos y un estilo de dibujo reservado) y una partida completa en el modo de inferencia integrado al juego, en la que un único dibujo encadena niveles en los siete biomas mediante muestreo con temperatura. El modelo produce JSON válido en la totalidad de los casos de prueba y, aunque no logra coincidencias exactas con la especificación de referencia, la diferencia media ronda el diez por ciento de la longitud del objetivo.
+Presentamos Templar, un videojuego platformer 2D cuyos niveles se generan a partir de bocetos dibujados a mano por el jugador. Realizamos fine-tuning usando QLoRA sobre un modelo de visión-lenguaje (Qwen2.5-VL de 7 mil millones de parámetros) para que aprenda a devolver niveles representados como JSON a partir de bocetos. Para esto, generamos un conjunto de datos sintético de pares boceto-JSON. La evaluación cubre dos ejes de generalización (niveles no vistos y un estilo de dibujo no visto). El modelo produce JSON válido en la totalidad de los casos de prueba y, aunque no logra coincidencias exactas con el JSON de referencia, la diferencia media de caracteres entre el JSON devuelto por Qwen y el JSON del nivel real ronda el diez por ciento de la longitud del JSON.
+
+\medskip
+
+Dejamos a continuación el \href{https://github.com/ManuelRamirezSilva/Templar}{Repositorio de Github} con todo el código del trabajo y la \href{https://drive.google.com/drive/u/2/folders/1IH0BsKiXBXpeXbz2HgDPoz847xfoZ8MQ}{carpeta de Drive} con el conjunto de datos de entrenamiento y el resultados de los tests.
 \end{abstract}
+
+\medskip
 
 \begin{IEEEkeywords}
 modelos de visión-lenguaje, QLoRA, ajuste fino eficiente en parámetros, generación procedural de contenido, videojuegos, Godot
@@ -62,13 +68,13 @@ modelos de visión-lenguaje, QLoRA, ajuste fino eficiente en parámetros, genera
 
 \section{Introducción y trasfondo teórico}
 
-En este trabajo presentamos Templar, un videojuego \textit{platformer} 2D desarrollado en Godot en el que el jugador dibuja a mano el boceto de un nivel y el juego lo convierte en un nivel jugable. Para ello ajustamos (\textit{fine-tuning}) un modelo de visión-lenguaje (VLM) que recibe el boceto y produce una descripción estructurada del nivel en formato JSON; un programa determinístico convierte luego ese JSON en una escena de Godot (un archivo \texttt{.tscn}).
+En este trabajo presentamos Templar, un videojuego \textit{platformer} 2D desarrollado en Godot en el que el jugador dibuja a mano el boceto de un nivel y el juego lo convierte en un nivel jugable. Para ello ajustamos un modelo de visión-lenguaje que recibe el boceto y produce una descripción estructurada del nivel en formato JSON. Un programa determinístico convierte luego ese JSON en una escena de Godot (un archivo \texttt{.tscn}).
 
 No existían datos de entrenamiento para esta tarea, por lo que el trabajo se organiza en dos etapas: la construcción de un conjunto de datos sintético de pares (boceto, JSON) y el \textit{fine-tuning} de un VLM sobre ese conjunto.
 
 \subsection{Modelos de visión-lenguaje}
 
-Un modelo de visión-lenguaje procesa de manera conjunta imágenes y texto. La línea que dio origen a los VLM modernos parte de aprender representaciones visuales con supervisión en lenguaje natural, en lugar de etiquetas cerradas de clases~\cite{clip}, y evolucionó hacia arquitecturas generativas: un encoder visual transforma la imagen en una secuencia de vectores, y un modelo de lenguaje atiende a esos vectores y genera la respuesta token por token.
+Un modelo de visión-lenguaje procesa de manera conjunta imágenes y texto. La línea que dio origen a los VLM modernos parte de aprender representaciones visuales con supervisión en lenguaje natural, en lugar de etiquetas cerradas de clases~\cite{clip}, y evolucionó hacia arquitecturas generativas: un encoder visual que transforma la imagen en una secuencia de vectores, y un modelo de lenguaje que atiende a esos vectores y genera la respuesta token por token.
 
 En este trabajo utilizamos Qwen2.5-VL en su versión de 7~mil millones de parámetros~\cite{qwenvl}, elegido por su desempeño en tareas espaciales y de lectura de diagramas, su manejo de resolución dinámica de imagen y su carácter abierto, que permite ajustarlo localmente con el método de la sección siguiente.
 
@@ -76,20 +82,20 @@ En este trabajo utilizamos Qwen2.5-VL en su versión de 7~mil millones de parám
 
 Ajustar todos los parámetros de un modelo de miles de millones de parámetros es costoso en memoria y cómputo, y tiende a degradar el conocimiento adquirido durante el preentrenamiento. LoRA~\cite{lora} evita ambos problemas congelando los pesos preentrenados y parametrizando su actualización como un producto de bajo rango: para una matriz de pesos $W \in \mathbb{R}^{m \times n}$, en lugar de aprender una actualización completa $\Delta W$ se aprenden dos matrices $W_{up} \in \mathbb{R}^{m \times r}$ y $W_{dw} \in \mathbb{R}^{r \times n}$, con rango $r \ll \min(m, n)$, y la capa calcula $y = Wx + W_{up} W_{dw} x$. Como $W_{up}$ se inicializa en cero y $W_{dw}$ con ruido gaussiano, el ajuste parte de un modelo idéntico al preentrenado, y los parámetros entrenables por matriz adaptada bajan de $m \cdot n$ a $r(m+n)$, varios órdenes de magnitud menos.
 
-QLoRA~\cite{qlora} reduce además la memoria de los pesos congelados cuantizándolos a 4 bits con el tipo NormalFloat (NF4), diseñado para pesos con distribución aproximadamente normal, y agrega una doble cuantización (cuantizar las propias constantes de cuantización) y optimizadores paginados para absorber los picos de memoria. Los adaptadores se mantienen en precisión de 16 bits: en cada pasada hacia adelante los pesos base se descuantizan al vuelo y los gradientes actualizan únicamente las matrices de bajo rango. La Figura~\ref{fig:qlora} esquematiza la diferencia entre ambos métodos. En conjunto, esto permite entrenar un modelo de 7~mil millones de parámetros en una única NVIDIA RTX~4090 de 24~GB de VRAM como las del laboratorio de la universidad.
+QLoRA~\cite{qlora} reduce además la memoria de los pesos congelados cuantizándolos a 4 bits, y agrega una doble cuantización (cuantizar las propias constantes de cuantización) y optimizadores paginados para absorber los picos de memoria. Los adaptadores se mantienen en precisión de 16 bits: en cada pasada hacia adelante los pesos base se descuantizan al vuelo y los gradientes actualizan únicamente las matrices de bajo rango. La Figura~\ref{fig:qlora} esquematiza la diferencia entre ambos métodos. En conjunto, esto nos permitió ajustar al Qwen-VL de 7~mil millones de parámetros en una única NVIDIA RTX~4090 de 24~GB de VRAM.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\columnwidth]{figs/QLORA.png}
-\caption{Comparación entre LoRA y QLoRA. Durante el ajuste (arriba), ambos congelan los pesos base $W$ y entrenan solo las matrices de bajo rango $W_{up}$ (inicializada en cero) y $W_{dw}$; en QLoRA, $W$ se almacena cuantizada a 4 bits (NF4) y se descuantiza al vuelo en cada pasada. En inferencia (abajo), los adaptadores se fusionan con los pesos base en 16 bits, con una cuantización posterior opcional.}
+\caption{Comparación entre LoRA y QLoRA. Durante el ajuste (arriba), ambos congelan los pesos base $W$ y entrenan solo las matrices de bajo rango $W_{up}$ (inicializada en cero) y $W_{dw}$; en QLoRA, $W$ se almacena cuantizada a 4 bits y se descuantiza al vuelo en cada pasada. En inferencia (abajo), los adaptadores se fusionan con los pesos base en 16 bits, con una cuantización posterior opcional.}
 \label{fig:qlora}
 \end{figure}
 
 \subsection{El juego \emph{Templar}}
 
-Templar es un \textit{platformer roguelike}: el jugador atraviesa niveles sorteando desafíos espaciales y enemigos, la partida no tiene duración fija (siempre hay un siguiente nivel, más difícil que el anterior) y las mejoras acumuladas se pierden al perder. El personaje se mueve, salta, ataca, dispone de un impulso rápido (\emph{dash}) y de un salto adicional en el aire; recoge monedas y abre cofres, cada uno de los cuales ofrece elegir una entre tres mejoras permanentes para la partida (daño, vida, velocidad o un salto extra).
+Templar es un \textit{platformer roguelike}: el jugador atraviesa niveles con desafíos espaciales y enemigos, la partida no tiene duración fija (siempre hay un siguiente nivel, más difícil que el anterior) y las mejoras acumuladas se pierden al perder. El personaje se mueve, salta, ataca, dispone de un impulso rápido (\emph{dash}) y de un salto adicional en el aire. Recoge monedas y abre cofres, cada uno de los cuales ofrece elegir una entre tres mejoras permanentes para la partida (daño, vida, velocidad o un salto extra por ejemplo).
 
-Hay dos modos de juego. En el modo historia se juega una campaña fija de siete niveles. En el modo inferencia, el primer nivel se construye a partir del boceto del jugador y los siguientes se generan automáticamente a partir del mismo dibujo.
+Hay dos modos de juego. En el modo historia se juega una campaña fija de siete niveles. En el modo inferencia, el primer nivel se construye a partir del boceto del jugador y los siguientes se generan automáticamente y en dificultad creciente.
 
 \section{Metodología}
 \label{sec:metodologia}
@@ -98,7 +104,7 @@ Hay dos modos de juego. En el modo historia se juega una campaña fija de siete 
 
 Godot guarda las escenas en archivos \texttt{.tscn}, un formato de texto verboso con metadatos, identificadores de recursos y una codificación binaria del mapa de tiles. Generar ese formato directamente obligaría al modelo a reproducir texto repetitivo que no depende del boceto, con alta probabilidad de errores de sintaxis que invalidarían la escena. Además, la codificación binaria de los tiles no es algo que un modelo de lenguaje pueda producir de forma confiable. Optamos por una representación intermedia: un JSON compacto que describe solo lo que cambia de un nivel a otro, cuya conversión a \texttt{.tscn} realiza un programa determinístico (Sección~\ref{sec:convertidor}).
 
-El nivel es una grilla de \emph{tiles}: la celda cuadrada elemental con la que se compone el escenario, de $16 \times 16$ píxeles en Templar. La grilla tiene su origen en la esquina superior izquierda y todas las coordenadas se expresan en unidades de tile. El JSON incluye las dimensiones (\texttt{width\_tiles}, \texttt{height\_tiles}), la presencia y fila de un cuerpo de agua letal en el fondo (\texttt{has\_water}, \texttt{waterline\_row}), el punto de inicio, las listas de terreno, ítems y enemigos, y las dos puertas (inicio y salida); el Listado~\ref{lst:spec} muestra un ejemplo.
+El nivel es una grilla de tiles. Un tile es la celda cuadrada elemental con la que se compone el escenario, de $16 \times 16$ píxeles en Templar. La grilla tiene su origen en la esquina superior izquierda y todas las coordenadas se expresan en unidades de tile. El JSON incluye las dimensiones (\texttt{width\_tiles}, \texttt{height\_tiles}), la presencia y fila de un cuerpo de agua letal en el fondo (\texttt{has\_water}, \texttt{waterline\_row}), el punto de inicio, las listas de terreno, ítems y enemigos, y las dos puertas (inicio y salida). El Listado~\ref{lst:spec} muestra un ejemplo.
 
 \begin{lstlisting}[language=json, float=tb, caption={Ejemplo de especificación JSON de un nivel.}, label=lst:spec]
 {
@@ -122,12 +128,12 @@ El nivel es una grilla de \emph{tiles}: la celda cuadrada elemental con la que s
 }
 \end{lstlisting}
 
-El punto más delicado del diseño es la representación del terreno. Una primera versión describía cada masa de terreno como un rectángulo relleno, con filas y columnas de inicio y fin. Esa representación obliga al modelo a predecir los cuatro bordes de cada bloque, incluido el borde inferior, que el boceto muchas veces ni siquiera muestra: un dibujo indica dónde se pisa, no cuánto material hay debajo. Pasamos por eso a una representación de superficies en la que cada forma lleva únicamente su borde superior transitable (fila y rango de columnas). Las formas \texttt{ground} describen suelo apoyado en el fondo del nivel, con lo que sirven para pisos, columnas y acantilados; las formas \texttt{platform} describen repisas flotantes. El modelo predice solo ese perfil de superficies; la reconstrucción del volumen sólido queda a cargo del convertidor (Sección~\ref{sec:convertidor}).
+El punto más delicado del diseño de esta estructura JSON es la representación del terreno. Una primera versión describía cada masa de terreno como un rectángulo relleno, con filas y columnas de inicio y fin. Esa representación obliga al modelo a predecir los cuatro bordes de cada bloque, incluido el borde inferior, que el boceto muchas veces ni siquiera muestra: un dibujo indica dónde se pisa, no cuánto material hay debajo. Pasamos por eso a una representación de superficies en la que cada forma lleva únicamente su borde superior transitable (fila y rango de columnas). Las formas \texttt{ground} describen suelo apoyado en el fondo del nivel, con lo que sirven para pisos, columnas y acantilados; las formas \texttt{platform} describen repisas flotantes. El modelo predice solo ese perfil de superficies; la reconstrucción del volumen sólido queda a cargo del convertidor (Sección~\ref{sec:convertidor}).
 
 Un detalle adicional de la representación, que solo importa para el entrenamiento es el orden de los elementos dentro de las listas. El modelo genera el JSON de manera autorregresiva, un token después del otro, de modo que el orden en que se listan enemigos, ítems o formas de terreno forma parte de lo que tiene que predecir. Si ese orden fuera arbitrario, el modelo estaría obligado a ajustar una permutación que no depende de la imagen, lo cual inyecta ruido en la función de pérdida sin ninguna señal visual que lo justifique. Para evitarlo, ordenamos las tres listas de forma canónica (de izquierda a derecha y de arriba hacia abajo) antes de escribir cada nivel.
 \subsection{Generación de niveles}
 
-Los niveles se generan proceduralmente con un script (\texttt{gen\_levels.py}) y no con un modelo de lenguaje: se necesitaban miles de niveles reproducibles, y las partes difíciles del problema (coordenadas exactas sobre la grilla, respeto de un esquema fijo, espaciados coherentes con la física de salto) son las que un programa resuelve de forma confiable, sin costo por generación y reproducible bit a bit con una semilla fija. Cada nivel usa una proporción 16:9, la del lienzo sobre el que dibuja el usuario, de modo que la geometría de entrenamiento coincida con la de uso real.
+Los niveles se generan proceduralmente con un script (\texttt{gen\_levels.py}) y no con un modelo de lenguaje. Se necesitaban miles de niveles reproducibles, y las partes difíciles del problema (coordenadas exactas sobre la grilla, respeto de un esquema fijo, espaciados coherentes con la física de salto) son las que un programa resuelve de forma confiable, sin costo por generación y reproducible bit a bit con una semilla fija. Cada nivel usa una proporción 16:9, la del lienzo sobre el que dibuja el usuario, de modo que la geometría de entrenamiento coincida con la de uso real.
 
 Como no se sabe de antemano qué estructuras dibujará el usuario, el conjunto de datos debe cubrir una variedad amplia. Definimos ocho arquetipos de nivel, cada uno con una lógica de construcción propia:
 
@@ -142,15 +148,15 @@ Como no se sabe de antemano qué estructuras dibujará el usuario, el conjunto d
   \item \texttt{sparse\_open}: un nivel casi vacío, con un piso, una o dos plataformas y muy pocas entidades.
 \end{itemize}
 
-Estos ocho arquetipos no cubren todo el dominio de bocetos posibles; ampliarlos queda como mejora pendiente.
+Estos ocho arquetipos no cubren todo el dominio de bocetos posibles, y ampliarlos queda como mejora pendiente.
 
-El generador construye el terreno sin solapamientos y ubica las entidades sobre las superficies transitables. El jugador y los enemigos no se colocan en la celda misma de la superficie sino en la celda libre inmediatamente superior, de modo que ninguna entidad aparezca incrustada en el terreno ni colisione con él al instanciarse. Los espaciados se acotan con la física de salto real del personaje: de su velocidad, gravedad y velocidad de salto se derivan un alcance horizontal y una altura máximos que se usan como cotas blandas. No se exige que cada nivel sea superable (que exista una secuencia de movimientos que lleve del inicio a la salida), porque el objetivo es que el modelo aprenda a leer bocetos, y los bocetos de un usuario tampoco ofrecen esa garantía.
+El generador construye el terreno sin solapamientos y ubica las entidades sobre las superficies transitables. El jugador y los enemigos no se colocan en la celda misma de la superficie sino en la celda libre inmediatamente superior, de modo que ninguna entidad aparezca incrustada en el terreno ni colisione con él al instanciarse. Los espaciados se acotan con la física de salto real del personaje: de su velocidad, gravedad y velocidad de salto se derivan un alcance horizontal y una altura máximos que se usan como cotas blandas. No se exige que cada nivel sea superable (que exista una secuencia de movimientos que lleve del inicio a la salida), porque el objetivo es que el modelo aprenda a leer bocetos, y el boceto de un jugador podría no ser superable.
 
 \subsection{Renderizado de bocetos}
 
-Un segundo script (\texttt{render\_sketch.py}) produce, para cada nivel, la imagen de boceto que sirve de entrada de entrenamiento. Descartamos estilizar capturas de pantalla con modelos de difusión (Stable Diffusion con ControlNet) por su costo computacional; el boceto se renderiza directamente desde el JSON con el módulo \texttt{ImageDraw} de \texttt{Pillow}, al nivel de abstracción al que dibujaría un humano: el suelo como una línea con sombreado, las plataformas como cajas, el inicio como una marca, y enemigos, monedas y cofres como íconos sencillos, con trazos deliberadamente irregulares.
+Un segundo script (\texttt{render\_sketch.py}) produce, para cada nivel, la imagen de boceto que sirve de entrada de entrenamiento. Descartamos estilizar capturas de pantalla con modelos de difusión (Stable Diffusion con ControlNet) por su costo computacional. El boceto se renderiza directamente desde el JSON con el módulo \texttt{ImageDraw} de \texttt{Pillow}, al nivel de abstracción al que dibujaría un humano. Por ejemplo, el suelo como una línea con sombreado, las plataformas como cajas, el inicio como una marca, y enemigos, monedas y cofres como íconos sencillos, con trazos deliberadamente irregulares.
 
-Sobre esa base introdujimos un banco de estilos. Cada boceto se renderiza muestreando primero un estilo, que define el glifo de cada tipo de elemento (un enemigo puede ser un círculo con ojos, un garabato con púas, un triángulo o un zigzag), el grosor y el temblor del trazo, el número de pasadas del lápiz y el uso o no de color. El contenido queda fijado por el JSON y no cambia entre estilos: renderizar un mismo nivel con semillas distintas produce el mismo contenido en estilos distintos (Figura~\ref{fig:estilos}). Esta diversidad cumple dos propósitos. Por un lado, cubre mejor el dominio de dibujos humanos posibles. Por otro, como todas las variantes de un nivel comparten la misma etiqueta JSON, provee la señal de supervisión que empuja al modelo hacia una lectura del contenido invariante al estilo del dibujo.
+Sobre esa base introdujimos un banco de estilos. Cada boceto se renderiza muestreando primero un estilo, que define el glifo de cada tipo de elemento (un enemigo puede ser, por ejemplo, un círculo con ojos, un garabato con púas, un triángulo o un zigzag). El estilo también contempla el grosor y el temblor del trazo, el número de pasadas del lápiz y el uso o no de color. El contenido queda fijado por el JSON y no cambia entre estilos: renderizar un mismo nivel con semillas distintas produce el mismo contenido en estilos distintos (Figura~\ref{fig:estilos}). Esta diversidad cumple dos propósitos. Por un lado, cubre mejor el dominio de dibujos humanos posibles. Por otro, como todas las variantes de un nivel comparten la misma etiqueta JSON, provee la señal de supervisión que empuja al modelo hacia una lectura del contenido invariante al estilo del dibujo.
 
 \begin{figure}[H]
 \centering
@@ -164,34 +170,21 @@ Sobre esa base introdujimos un banco de estilos. Cada boceto se renderiza muestr
 
 \subsection{Fine-tuning del VLM}
 
-El ajuste de Qwen2.5-VL se realizó con QLoRA mediante la herramienta de entrenamiento ms-swift: el codificador visual se mantiene congelado para preservar la representación visual del preentrenamiento, y los adaptadores de bajo rango se aplican sobre el modelo de lenguaje, con los pesos base cuantizados a 4 bits. El conjunto de datos completo contiene 200.000 bocetos (40.000 niveles, cada uno en 5 estilos). El tiempo de cómputo disponible no alcanzó para entrenar con ese total: el entrenamiento se realizó sobre un subconjunto de alrededor de 3000 bocetos.
+El ajuste de Qwen2.5-VL se realizó con QLoRA mediante la herramienta de entrenamiento ms-swift: el codificador visual se mantiene congelado para preservar la representación visual del preentrenamiento, y los adaptadores de bajo rango se aplican sobre el modelo de lenguaje, con los pesos base cuantizados a 4 bits. El conjunto de datos completo contiene 200.000 bocetos (40.000 niveles, cada uno en 5 estilos). Pero el tiempo de cómputo disponible no alcanzó para entrenar con ese total, así que el entrenamiento se realizó sobre un subconjunto de alrededor de 3000 bocetos.
 
 \subsection{Conversión del JSON a un nivel jugable}
 \label{sec:convertidor}
 
-El script \texttt{tscn\_from\_json.py} convierte el JSON en un archivo \texttt{.tscn} mediante una función pura y determinística. El primer paso reconstruye el volumen sólido a partir del perfil de superficies: cada forma \texttt{ground} se rellena hacia abajo, desde su fila hasta la fila inmediatamente superior a la línea de agua, y cada \texttt{platform} se rellena con una losa de dos filas de grosor. Sobre las celdas sólidas resultantes se aplica el \emph{autotiling} de 47 piezas, que elige para cada celda el tile de borde, esquina o relleno según qué vecinos están ocupados, y el resultado se codifica en la representación binaria del mapa de tiles que Godot espera. Estas operaciones son las que un modelo de lenguaje no puede producir de forma confiable, y la razón por la cual el modelo emite solo el JSON compacto. El convertidor instancia además al jugador, los enemigos, los ítems y las dos puertas (la de salida, sin destino explícito, se marca para encadenar con el nivel siguiente), y resuelve los siete biomas del juego: selecciona el arte de terreno, fondo, props y puertas y el conjunto de enemigos de cada uno. El bioma no lo predice el modelo; lo elige el usuario o el juego y se aplica después de la predicción, de modo que un único modelo sirve para todos los biomas.
+El script \texttt{tscn\_from\_json.py} convierte el JSON en un archivo \texttt{.tscn} mediante una función determinística. El primer paso reconstruye el volumen sólido a partir del perfil de superficies: cada forma \texttt{ground} se rellena hacia abajo, desde su fila hasta la fila inmediatamente superior a la línea de agua, y cada \texttt{platform} se rellena con una losa de dos filas de grosor. Sobre las celdas sólidas resultantes se aplica el \emph{autotiling} de 47 piezas, que elige para cada celda el tile de borde, esquina o relleno según qué vecinos están ocupados, y el resultado se codifica en la representación binaria del mapa de tiles que Godot espera. Estas operaciones son las que un modelo de lenguaje no puede producir de forma confiable, y la razón por la cual el modelo emite solo el JSON compacto. El convertidor instancia además al jugador, los enemigos, los ítems y las dos puertas. También resuelve los siete biomas del juego: selecciona el arte de terreno, fondo, props y puertas y el conjunto de enemigos de cada uno. El bioma no lo predice el modelo; lo elige el usuario o el juego y se aplica después de la predicción, de modo que un único modelo sirve para todos los biomas.
 
 \section{Conjunto de datos}
 \label{sec:dataset}
 
-El conjunto de datos se construye con un pipeline de tres pasos orquestado por \texttt{build\_full\_dataset.py}:
+El conjunto de datos se construye con un pipeline de tres pasos orquestado por \texttt{build\_full\_dataset.py}. Primero, se generan las epsecificaciones JSON de los niveles. Luego, se renderiza, para cada una, las variantes de estilo pedidas. Por último, se escribe un índice JSONL que asocia cada boceto con su JSON. Como todas las variantes de un nivel comparten la misma etiqueta, el índice apunta desde cada boceto al único JSON del nivel, sin duplicarlo.
 
-\begin{enumerate}
-  \item generar las especificaciones JSON de los niveles;
-  \item renderizar, para cada una, las variantes de estilo pedidas;
-  \item escribir un índice JSONL que asocia cada boceto con su especificación.
-\end{enumerate}
+Un último script, \texttt{make\_sft\_data.py}, arma los ejemplos en el formato de chat que espera ms-swift: la imagen del boceto y una instrucción fija (que éxplica la tarea de devolver el JSON del nivel en el formato especificado) conforman el turno del usuario. Mientras tanto, el JSON del nivel representa el turno del asistente. La pérdida se enmascara sobre el turno del asistente, de modo que el modelo se optimiza solo por producir el JSON.
 
-Como todas las variantes de un nivel comparten la misma etiqueta, el índice apunta desde cada boceto al único JSON del nivel, sin duplicarlo.
-
-Un último script, \texttt{make\_sft\_data.py}, arma los ejemplos en el formato de chat que espera ms-swift: la imagen del boceto y una instrucción fija (devolver el JSON del nivel en el formato especificado) conforman el turno del usuario, y el JSON canónico, serializado de forma compacta, el turno del asistente. La pérdida se enmascara sobre el turno del asistente, de modo que el modelo se optimiza solo por producir el JSON.
-
-Las particiones de entrenamiento, validación y prueba se hacen por nivel y no por imagen: si las variantes de estilo de un mismo nivel pudieran repartirse entre entrenamiento y prueba habría fuga de información y la medida de desempeño sería optimista. Además, reservamos por completo un estilo de dibujo, identificado como \texttt{spiky} (enemigos dibujados como pinches; Figura~\ref{fig:estilos}, abajo a la derecha): ningún boceto en ese estilo participa del entrenamiento ni de la validación. De estas dos exclusiones salen los dos conjuntos de prueba:
-
-\begin{itemize}
-  \item \texttt{test.jsonl}: bocetos de niveles no vistos durante el entrenamiento (generalización a contenido nuevo);
-  \item \texttt{test\_style.jsonl}: bocetos dibujados en el estilo \texttt{spiky} (generalización a un estilo nuevo).
-\end{itemize}
+Las particiones de entrenamiento, validación y prueba se hacen por nivel y no por imagen. Si el modelo viera el mismo nivel durante el entrenamiento y durante la evaluación, habría fuga de información y la medida de desempeño sería optimista. Además, reservamos por completo un estilo de dibujo, identificado como \texttt{spiky} (enemigos dibujados como pinches; Figura~\ref{fig:estilos}, abajo a la derecha). Es decir, ningún boceto en ese estilo participa del entrenamiento ni de la validación. De estas dos exclusiones salen los dos conjuntos de prueba: \texttt{test.jsonl} contiene bocetos de niveles no vistos durante el entrenamiento, mientras que \texttt{test\_style.jsonl} contiene bocetos de niveles dibujados en el estilo \texttt{spiky}.
 
 Los dos ejes no están aislados entre sí: el primer conjunto puede contener bocetos en estilo \texttt{spiky} y el segundo, niveles no vistos. El segundo conjunto pone a prueba si la aumentación multiestilo logró una lectura del contenido invariante al estilo.
 
@@ -202,19 +195,11 @@ La evaluación tiene dos partes: una cuantitativa sobre los conjuntos de prueba 
 
 \subsection{Protocolo de evaluación del modelo ajustado}
 
-El modelo ajustado se sirve tras un endpoint compatible con la API de OpenAI (\texttt{swift deploy} o vLLM) y se evalúa con \texttt{eval\_vlm.py}, que envía cada boceto de prueba con la misma instrucción y el mismo orden (imagen primero) del entrenamiento, con decodificación determinística (temperatura 0). Como el objetivo de aprendizaje es una única cadena JSON, las métricas se definen sobre esa cadena:
-
-\begin{itemize}
-  \item tasa de respuestas parseables como JSON;
-  \item tasa de coincidencia exacta con el JSON canónico;
-  \item para las salidas no exactas, distancia de edición de Levenshtein en caracteres (media, mediana y normalizada por la longitud del objetivo).
-\end{itemize}
-
-La predicción se re-serializa en la misma forma compacta que el objetivo, de modo que la distancia mida contenido y no formato. El protocolo se aplica a los dos conjuntos de prueba de la Sección~\ref{sec:dataset}, con 50 bocetos cada uno.
+El modelo ajustado se sirve tras un endpoint compatible con la API de OpenAI (\texttt{swift deploy} o vLLM) y se evalúa con \texttt{eval\_vlm.py}, que envía cada boceto de prueba con la misma instrucción y el mismo orden (imagen primero) del entrenamiento, con decodificación determinística (temperatura 0). Como el objetivo de aprendizaje es una única cadena JSON, las métricas se definen sobre esa cadena. Lo primero que medimos es el porcentaje de respuestas del VLM que son efectivamente parseables como archivos JSON válidos. La segunda es el porcentaje de respuestas que coinciden exactamente con el JSON del nivel original. La tercera es la distancia media de edición de Levenshtein en caracteres. Es decir, por cuántos caracteres difieren en promedio los JSONs devueltos por el VLM de los JSONs originales, normalizado según la longitd del JSON.
 
 \subsection{Resultados cuantitativos}
 
-La Tabla~\ref{tab:resultados} resume los resultados. Las 100 respuestas del modelo son JSON parseables, pero ninguna coincide exactamente con su especificación de referencia. Para esos casos sin coincidencia exacta, la diferencia media es de 97,1 caracteres (un 10,4\,\% de la longitud del objetivo) sobre los niveles no vistos y de 83,3 caracteres (un 8,9\,\%) sobre el estilo \texttt{spiky}. La coincidencia exacta es una vara exigente: una única coordenada corrida en un tile descarta una predicción por lo demás correcta. Que la diferencia media quede alrededor del diez por ciento de la longitud del objetivo indica que el modelo reproduce la estructura general del nivel y se equivoca en detalles locales. El desempeño sobre el estilo \texttt{spiky}, nunca visto durante el entrenamiento, resulta comparable al de los niveles nuevos, lo que sugiere que la aumentación multiestilo indujo la lectura invariante al estilo que se buscaba.
+La Tabla~\ref{tab:resultados} resume los resultados. Las 100 respuestas del modelo son JSON parseables, pero ninguna coincide exactamente con el JSON original. Para esos casos sin coincidencia exacta, la diferencia media es de 97,1 caracteres (un 10,4\,\% de la longitud del objetivo) sobre los niveles no vistos y de 83,3 caracteres (un 8,9\,\%) sobre el estilo \texttt{spiky}. La coincidencia exacta es una vara exigente: una única coordenada corrida en un tile descarta una predicción por lo demás correcta. Que la diferencia media quede alrededor del diez por ciento de la longitud del objetivo indica que el modelo reproduce la estructura general del nivel y se equivoca en detalles locales. El desempeño sobre el estilo \texttt{spiky}, nunca visto durante el entrenamiento, resulta comparable al de los niveles nuevos, lo que sugiere que la aumentación multiestilo indujo la lectura invariante al estilo que se buscaba.
 
 \begin{table}[H]
 \centering
@@ -235,7 +220,7 @@ Conjunto & Coinc. exacta & Dif. media (car.) & Dif. media (\%) \\
 
 Por último, registramos una partida completa del modo inferencia (Sección~\ref{sec:integracion}), que ejercita el sistema entero. La Figura~\ref{fig:run} muestra el boceto, dibujado en el lienzo interno del juego, y los siete niveles que produjo (capturas en \texttt{dataset/run/}): la inferencia inicial con decodificación determinística y seis continuaciones muestreadas con temperatura 0,8, cada una en un bioma distinto.
 
-\begin{figure}[H]
+\begin{figure}
 \centering
 \includegraphics[width=0.49\columnwidth]{dataset/run/runsketch.png}\hfill
 \includegraphics[width=0.49\columnwidth]{dataset/run/run1.png}\\[2pt]
@@ -251,7 +236,7 @@ Por último, registramos una partida completa del modo inferencia (Sección~\ref
 
 El primer nivel es fiel al boceto: cada plataforma aparece con su moneda, el enemigo, el cofre y la puerta de salida caen sobre las plataformas correctas y las posiciones horizontales se respetan. El lienzo interno tiene la resolución de entrenamiento ($1024 \times 576$ píxeles) y la paleta exacta de la leyenda, de modo que la entrada respeta las convenciones con las que el modelo fue entrenado.
 
-Las continuaciones ilustran el efecto de la temperatura de muestreo. Con temperatura 0 se toma en cada paso el token más probable y el mismo boceto produce siempre el mismo JSON. Con temperatura 0,8 la distribución sobre el siguiente token se re-escala y se muestrea de ella: cada consulta devuelve una interpretación distinta del mismo dibujo, sin comprometer la sintaxis (las seis respuestas produjeron escenas jugables). La estructura global del boceto se conserva en las siete muestras. La variación se concentra en el elemento más ambiguo del dibujo, la columna alta, que oscila entre una columna completa desde el piso (Stronghold, SnowLand), un bloque flotante compacto (GrassLand, Desert, Factory) y una plataforma colgada del borde superior (Cave). Los enemigos adicionales que aparecen a lo largo de la cadena provienen de la rampa de dificultad del servidor, que suma enemigos según los niveles ya superados. La figura muestra también el efecto de aplicar el bioma después de la predicción: los siete niveles provienen del mismo modelo y del mismo dibujo. Las imperfecciones restantes, como la lectura empobrecida de la columna en varias muestras, se originan en el modelo, y es esperable que disminuyan al entrenar con más datos (Sección~\ref{sec:conclusiones}).
+Las continuaciones ilustran el efecto de la temperatura de muestreo. Con temperatura 0 se toma en cada paso el token más probable y el mismo boceto produce siempre el mismo JSON. Con temperatura 0,8 la distribución sobre el siguiente token se re-escala y se muestrea de ella: cada consulta devuelve una interpretación distinta del mismo dibujo, sin comprometer la sintaxis (las seis respuestas produjeron escenas jugables). La estructura global del boceto se conserva en las siete muestras. Los enemigos adicionales que aparecen a lo largo de la cadena provienen de la rampa de dificultad implementada, que suma enemigos según los niveles ya superados. La figura muestra también el efecto de aplicar el bioma después de la predicción: los siete niveles provienen del mismo modelo y del mismo dibujo. Las imperfecciones restantes, como la lectura empobrecida de la columna en varias muestras, se originan en el modelo, y es esperable que disminuyan al entrenar con más datos (Sección~\ref{sec:conclusiones}).
 
 \section{Integración en el juego}
 \label{sec:integracion}
@@ -260,7 +245,7 @@ El sistema en ejecución involucra tres procesos: el modelo servido tras un endp
 
 \subsection{El servidor de bocetos}
 
-El servidor \texttt{sketch\_server.py} une el juego con el modelo. La llamada al modelo, la reparación del JSON y la conversión a \texttt{.tscn} ya existen del lado de Python, por lo que no se duplican en GDScript. Expone cuatro operaciones:
+El servidor \texttt{sketch\_server.py} une el juego con el modelo. La llamada al modelo, la reparación del JSON y la conversión a \texttt{.tscn} ya existen del lado de Python, por lo que no se duplican en el código del juego. Expone cuatro operaciones:
 
 \begin{itemize}
   \item \texttt{/sketch}: un dibujo enviado desde un navegador (por ejemplo, una tableta en la misma red);
@@ -282,19 +267,11 @@ Mientras el jugador está en el último nivel de la lista y este proviene del mo
 \section{Conclusiones y trabajo futuro}
 \label{sec:conclusiones}
 
-Construimos un sistema completo que convierte bocetos dibujados a mano en niveles jugables de un platformer. Sus componentes son:
+Construimos un juego platformer completo que convierte bocetos dibujados a mano en niveles jugables. El corazón de esta conversión se encuentra en el modelo Qwen2.5-VL que ajustamos con QLoRA y un conjunto de datos también construido por nosotros.
 
-\begin{itemize}
-  \item un generador procedural de niveles con arquetipos;
-  \item un renderizador de bocetos con un banco de estilos;
-  \item un \textit{fine-tuning} con QLoRA de Qwen2.5-VL sobre pares sintéticos;
-  \item un convertidor determinístico de JSON a escenas de Godot;
-  \item un circuito de inferencia en vivo integrado al juego.
-\end{itemize}
+El principio de diseño fue darle al modelo únicamente la parte del problema que solo un modelo puede resolver (interpretar el boceto) y delegar el resto en código determinístico: el relleno del terreno, el \emph{autotiling}, la codificación binaria, la elección del bioma y la reparación de las salidas. La partida completa de la Sección~\ref{sec:resultados} muestra el circuito de extremo a extremo sobre un dibujo humano real.
 
-El principio de diseño fue darle al modelo únicamente la parte del problema que solo un modelo puede resolver (leer el boceto) y delegar el resto en código determinístico: el relleno del terreno, el \emph{autotiling}, la codificación binaria, la elección del bioma y la reparación de las salidas. La partida completa de la Sección~\ref{sec:resultados} muestra el circuito de extremo a extremo sobre un dibujo humano real.
-
-Las limitaciones del sistema marcan el trabajo futuro. La principal fue el tiempo de cómputo: de los 200.000 bocetos generados entrenamos con unos 3000, y el primer paso es entrenar con el conjunto completo, que aporta más niveles y más variantes de estilo por nivel. Los resultados de la Tabla~\ref{tab:resultados} sugieren que ese margen existe, porque el modelo reproduce la estructura de los niveles pero todavía comete errores locales. Del lado de los datos, el camino de mejora es ampliar el banco de estilos y de arquetipos y reentrenar con los bocetos reales que se acumulan en \texttt{dataset/inbox/}.
+Las limitaciones del sistema marcan el trabajo futuro. La principal fue el tiempo de cómputo: de los 200.000 bocetos generados entrenamos con unos 3000, y el primer paso es entrenar con el conjunto completo, que aporta más niveles y más variantes de estilo por nivel. Los resultados de la Tabla~\ref{tab:resultados} sugieren que ese margen existe, porque el modelo reproduce la estructura de los niveles pero todavía comete errores locales. Del lado de los datos, el camino de mejora es ampliar el banco de estilos y de arquetipos de nivel, y reentrenar con los bocetos reales que se acumulan en \texttt{dataset/inbox/}.
 
 Del lado del juego, el siguiente paso es agregar mecánicas y elementos de nivel nuevos (plataformas móviles, trampas, llaves, jefes). Por la arquitectura del pipeline, cada elemento se reduce a extender el esquema JSON, asignarle un glifo en la leyenda, regenerar el conjunto de datos y reentrenar.
 
