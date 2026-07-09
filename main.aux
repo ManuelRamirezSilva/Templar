@@ -43,28 +43,24 @@
 \newlabel{sec:dataset}{{III}{4}{Conjunto de datos}{section.3}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {IV}Evaluación y resultados}{4}{section.4}\protected@file@percent }
 \newlabel{sec:resultados}{{IV}{4}{Evaluación y resultados}{section.4}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Estudio preliminar con capturas de pantalla}{4}{subsection.4.1}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces Estudio preliminar: reconstrucción de JSON a partir de capturas de pantalla (12 niveles, VLM genérico sin ajustar).\relax }}{4}{table.caption.4}\protected@file@percent }
-\newlabel{tab:spike}{{I}{4}{Estudio preliminar: reconstrucción de JSON a partir de capturas de pantalla (12 niveles, VLM genérico sin ajustar).\relax }{table.caption.4}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Protocolo de evaluación del modelo ajustado}{4}{subsection.4.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Prueba manual con un boceto real}{5}{subsection.4.3}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Boceto dibujado a mano usado en la prueba manual (\texttt  {boceto.png}).\relax }}{5}{figure.caption.5}\protected@file@percent }
-\newlabel{fig:boceto}{{3}{5}{Boceto dibujado a mano usado en la prueba manual (\texttt {boceto.png}).\relax }{figure.caption.5}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-D}}Una partida completa en modo inferencia}{5}{subsection.4.4}\protected@file@percent }
-\newlabel{sec:partida}{{\mbox  {IV-D}}{5}{Una partida completa en modo inferencia}{subsection.4.4}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Una partida completa en modo inferencia. Arriba a la izquierda, el boceto dibujado en el lienzo del juego; a su derecha, el nivel de la inferencia inicial (bioma GrassLand, decodificación determinística). Los seis niveles restantes (en orden de lectura: Cave, Stronghold, Desert, SnowLand, Dungeon y Factory) son continuaciones generadas en segundo plano sobre el mismo boceto, muestreando con temperatura 0,8 y cada una en un bioma todavía no jugado.\relax }}{5}{figure.caption.6}\protected@file@percent }
-\newlabel{fig:run}{{4}{5}{Una partida completa en modo inferencia. Arriba a la izquierda, el boceto dibujado en el lienzo del juego; a su derecha, el nivel de la inferencia inicial (bioma GrassLand, decodificación determinística). Los seis niveles restantes (en orden de lectura: Cave, Stronghold, Desert, SnowLand, Dungeon y Factory) son continuaciones generadas en segundo plano sobre el mismo boceto, muestreando con temperatura 0,8 y cada una en un bioma todavía no jugado.\relax }{figure.caption.6}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {V}Integración en el juego}{6}{section.5}\protected@file@percent }
-\newlabel{sec:integracion}{{V}{6}{Integración en el juego}{section.5}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}El servidor de bocetos}{6}{subsection.5.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Modo historia}{6}{subsection.5.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Modo inferencia}{6}{subsection.5.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-D}}Continuaciones en segundo plano}{6}{subsection.5.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {VI}Conclusiones y trabajo futuro}{6}{section.6}\protected@file@percent }
-\newlabel{sec:conclusiones}{{VI}{6}{Conclusiones y trabajo futuro}{section.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Protocolo de evaluación del modelo ajustado}{4}{subsection.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Resultados cuantitativos}{4}{subsection.4.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces Resultados de \texttt  {eval\_vlm.py} sobre los dos conjuntos de prueba (50 bocetos cada uno). La diferencia de caracteres (distancia de Levenshtein media, absoluta y como porcentaje de la longitud del objetivo) se calcula sobre los casos sin coincidencia exacta.\relax }}{4}{table.caption.4}\protected@file@percent }
+\newlabel{tab:resultados}{{I}{4}{Resultados de \texttt {eval\_vlm.py} sobre los dos conjuntos de prueba (50 bocetos cada uno). La diferencia de caracteres (distancia de Levenshtein media, absoluta y como porcentaje de la longitud del objetivo) se calcula sobre los casos sin coincidencia exacta.\relax }{table.caption.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Una partida completa en modo inferencia}{4}{subsection.4.3}\protected@file@percent }
+\newlabel{sec:partida}{{\mbox  {IV-C}}{4}{Una partida completa en modo inferencia}{subsection.4.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Una partida completa en modo inferencia. Arriba a la izquierda, el boceto dibujado en el lienzo del juego; a su derecha, el nivel de la inferencia inicial (bioma GrassLand, decodificación determinística). Los seis niveles restantes (en orden de lectura: Cave, Stronghold, Desert, SnowLand, Dungeon y Factory) son continuaciones generadas en segundo plano sobre el mismo boceto, muestreando con temperatura 0,8 y cada una en un bioma todavía no jugado.\relax }}{5}{figure.caption.5}\protected@file@percent }
+\newlabel{fig:run}{{3}{5}{Una partida completa en modo inferencia. Arriba a la izquierda, el boceto dibujado en el lienzo del juego; a su derecha, el nivel de la inferencia inicial (bioma GrassLand, decodificación determinística). Los seis niveles restantes (en orden de lectura: Cave, Stronghold, Desert, SnowLand, Dungeon y Factory) son continuaciones generadas en segundo plano sobre el mismo boceto, muestreando con temperatura 0,8 y cada una en un bioma todavía no jugado.\relax }{figure.caption.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {V}Integración en el juego}{5}{section.5}\protected@file@percent }
+\newlabel{sec:integracion}{{V}{5}{Integración en el juego}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}El servidor de bocetos}{5}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Modo inferencia}{5}{subsection.5.2}\protected@file@percent }
 \bibcite{clip}{1}
 \bibcite{qwenvl}{2}
 \bibcite{lora}{3}
 \bibcite{qlora}{4}
-\@writefile{toc}{\contentsline {section}{References}{7}{section*.7}\protected@file@percent }
-\gdef \@abspage@last{7}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Continuaciones en segundo plano}{6}{subsection.5.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Conclusiones y trabajo futuro}{6}{section.6}\protected@file@percent }
+\newlabel{sec:conclusiones}{{VI}{6}{Conclusiones y trabajo futuro}{section.6}{}}
+\@writefile{toc}{\contentsline {section}{References}{6}{section*.6}\protected@file@percent }
+\gdef \@abspage@last{6}
