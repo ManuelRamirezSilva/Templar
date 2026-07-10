@@ -5,9 +5,12 @@
 
 # Templar
 
-A small 2D platformer demo built with **Godot 4.7**. You play a Knight on a
-GrassLand level, jumping across an ascending staircase of platforms while
-wandering slimes try to bump into you.
+A 2D platformer built with **Godot 4.7** where you **draw your own levels by
+hand**: a sketch (drawn in-game or in a browser) is sent to a QLoRA fine-tuned
+**Qwen2.5-VL** that turns it into a structured JSON level spec, and a
+deterministic converter turns that JSON into a playable Godot scene. Fight
+slimes, collect coins, level up, and walk through the exit door into the next
+level — generated from your own drawing.
 
 ## Gameplay
 
@@ -43,27 +46,59 @@ invincibility and knockback). Lose all 3 hearts and the level restarts.
 - **Real TileMapLayer level** — built from a 16×16 `TileSet` sliced from the
   GrassLand 47-tile sheet, with per-tile collision. Editor-paintable.
 
-## Level dataset & VLM pipeline (Advanced Computer Vision)
+## Dataset & fine-tuning pipeline (Advanced Computer Vision)
 
-Beyond the demo, this repo generates a dataset of `(level screenshot,
-ground-truth JSON)` pairs and tests whether a vision model can reconstruct the
-JSON from the image — the basis for a `sketch → VLM → level` authoring pipeline.
+The repo generates its own training data: procedural level specs (JSON) are
+rendered into hand-drawn-style sketches in multiple synthetic "hand styles"
+(same level, different handwriting), giving `(sketch, JSON)` pairs for
+supervised fine-tuning.
+
+These are the exact commands of our training run (on the GPU machine, repo at
+`/home/alumno1/tp-final-vision-avanzada/Templar`):
 
 ```bash
-python3 tools/gen_levels.py --n 12 --seed 42 --out dataset/levels   # procedural levels
-python3 tools/build_dataset.py                                      # JSON -> .tscn (validation gate)
-flatpak run org.godotengine.Godot --path "$(pwd)" res://tools/capture.tscn   # render clean PNGs
-python3 tools/vlm_spike.py stage      # stage anonymized images for blind prediction
-python3 tools/vlm_spike.py score      # score predicted JSON vs ground truth
+# 1. Dataset: 1000 procedural level specs x 5 hand styles each
+#    -> dataset/levels/*.json + dataset/sketches/*.png + sketch_pairs.jsonl
+python3 tools/build_full_dataset.py --n 1000 --variants 5
+#    Re-render with the per-image style manifest (same seed -> identical
+#    sketches; the manifest records which hand style each image uses).
+python3 tools/render_sketch.py batch --src dataset/levels --out dataset/sketches \
+    --variants 5 --style-manifest dataset/sketch_styles.json
+
+# 2. Chat-format SFT splits, split BY LEVEL so no level leaks across splits,
+#    with the "spiky" hand style held out of training entirely:
+#    -> 3025 train / 375 val / 500 test / 1100 test_style sketches
+python3 tools/make_sft_data.py --data dataset --out dataset/sft --holdout-style spiky
+
+# 3. QLoRA fine-tune (frozen vision encoder, 4-bit NF4 base, LoRA adapters on
+#    the language model) on a single RTX 4090 24GB. Full hyperparameters are
+#    recorded in the checkpoint's args.json by ms-swift.
+swift sft --model Qwen/Qwen2.5-VL-7B-Instruct --train_type lora \
+    --quant_method bnb --quant_bits 4 --freeze_vit true \
+    --dataset dataset/sft/train.jsonl --val_dataset dataset/sft/val.jsonl
+
+# 4. Serve the fine-tuned checkpoint (OpenAI-compatible, port 8000)
+swift deploy --adapters output/<run-dir>/checkpoint-<N>
+
+# 5. Score it on the first 50 sketches of each test split
+#    (model name = the id shown by `swift deploy` / GET /v1/models)
+python3 tools/eval_vlm.py --data dataset/sft/test.jsonl       --vlm-model <served-name> --limit 50
+python3 tools/eval_vlm.py --data dataset/sft/test_style.jsonl --vlm-model <served-name> --limit 50
 ```
 
-Generated levels have a ground level with jumpable water holes plus a field of
-separated small/medium platforms (verticality + lateral complexity), L/stairs
-shapes, wooden bridges, and coins/chests — no decorative props (added
-downstream). `dataset/` is git-ignored and fully reproducible from the seed.
-See [`tools/README.md`](tools/README.md) for the pipeline and
-[`docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md`](docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md)
-for results.
+Generated levels have a varied-height ground with jumpable water holes plus
+floating platforms, enemies, coins/chests and an exit door — no decorative
+props (added downstream by the converter). `dataset/` is git-ignored and fully
+reproducible from the seed. See [`tools/README.md`](tools/README.md) for the
+full pipeline.
+
+**Results**: fine-tuned on the 3025 training sketches, the model returns valid
+JSON for 100% of the 50 evaluated sketches in both test splits — unseen levels
+(`test`) and the held-out spiky drawing style (`test_style`) — with a mean
+character-level (Levenshtein) distance to the reference spec of 10.4% and 8.9%
+of the target length respectively, and no exact matches. An earlier
+screenshot→JSON feasibility spike is documented in
+[`docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md`](docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md).
 
 ## Play modes
 
@@ -85,12 +120,13 @@ The authoring loop is wired end to end: draw a level (in-game Inference mode,
 or on any browser/tablet), and it becomes playable in the running game.
 
 ```bash
-# 1. serve the fine-tuned Qwen2.5-VL (any OpenAI-compatible endpoint)
-swift deploy --model <checkpoint>            # or: vllm serve <checkpoint>
-# 2. start the sketch server (model name auto-detected from the endpoint)
-python3 tools/sketch_server.py
+# 1. on the GPU machine: serve the fine-tuned Qwen2.5-VL (see step 4 above)
+swift deploy --adapters output/<run-dir>/checkpoint-<N>
+# 2. on the game machine: start the sketch server pointing at it
+#    (model name auto-detected from the endpoint; omit --vlm-url if local)
+python3 tools/sketch_server.py --vlm-url http://<gpu-machine-ip>:8000/v1
 # 3. in the game: main menu -> Inference -> draw -> Build level
-#    (or open http://<pc-ip>:8080 in a browser and draw there)
+#    (or open http://<game-pc-ip>:8080 in a browser and draw there)
 ```
 
 `tools/sketch_server.py` turns sketches into levels: each submission is saved
@@ -115,30 +151,31 @@ a whole-level render the game captures as the level starts playing. Design:
 
 ```
 scenes/
-  level.tscn            Main scene (player, enemies, terrain, background)
+  menu.tscn             Main menu (Story / Inference / Community)
+  sketch.tscn           In-game drawing canvas (Inference mode)
+  story_NN_*.tscn       Story campaign levels (tools/gen_story.py)
   player.tscn           Knight + camera + HUD
   enemy.tscn            Slime
-  terrain.tscn          Baked TileMapLayer
-  terrain_tileset.tres  TileSet (GrassLand atlas + physics)
-  knight_frames.tres    Knight SpriteFrames
-  slime_frames.tres     Slime SpriteFrames
-scripts/
-  player.gd             Movement, jump, attack, health/death
-  enemy.gd              Random wander + contact damage
+scripts/                Player, enemies, menu, sketch canvas, game flow
 assets/
   characters/           Tiny RPG Character Asset Pack
   environment/          Multi Platformer Tileset
   items/                Coins / chests spritesheet + extracted sprites
-tools/                  Dataset generation + VLM scoring pipeline (see tools/README.md)
+  abilities/            Ability icons pack
+tools/                  Dataset generation, JSON->tscn converter, sketch
+                        server, and VLM eval (see tools/README.md)
 docs/                   Level format, tileset, design specs, and spike findings
 ```
 
 ## Running
 
-Open the project in Godot 4.7 and press **F5** (`scenes/level.tscn` is the main
-scene).
+Open the project in Godot 4.7 and press **F5** (`scenes/menu.tscn` is the main
+scene). Story mode works offline; Inference mode needs the sketch server and a
+served VLM checkpoint (see above).
 
 ## Credits
 
 - **Multi Platformer Tileset** by Diego "Shackhal" del Solar (CC0).
 - **Tiny RPG Character Asset Pack** — used per its license.
+- **Ability icons** by jfranci_px — used per the included license.
+- **Alagard** pixel font by Hewett Tsoi.

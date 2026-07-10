@@ -5,6 +5,7 @@
 # Python
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # Generated dataset intermediates and outputs (regenerable from gen_levels seed)
 scenes/_dataset/
