@@ -4,6 +4,8 @@
 
 # Templar: Fine-Tuning a Vision-Language Model to Turn Sketches into Playable Levels
 
+Disclaimer: Templar is an unfinished project that needs adjustments in order for the VLM to fully work as intended.
+
 Templar teaches a vision-language model to **read hand-drawn sketches of platformer levels and describe them as structured data**. We fine-tuned **Qwen2.5-VL (7B) with QLoRA** on a synthetic dataset we built from scratch, and wrapped the model in a pipeline that turns its output into levels you can play in a Godot game.
 
 | Hand-drawn sketch (input) | Generated level (output) |
