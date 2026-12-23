@@ -1,177 +1,180 @@
 <p align="center">
-  <img src="templar_logo.png" width="200" alt="Templar">
+  <img src="templar_logo.png" width="160" alt="Templar">
 </p>
 
+# Templar: Fine-Tuning a Vision-Language Model to Turn Sketches into Playable Levels
 
-# Templar
+Templar teaches a vision-language model to **read hand-drawn sketches of platformer levels and describe them as structured data**. We fine-tuned **Qwen2.5-VL (7B) with QLoRA** on a synthetic dataset we built from scratch, and wrapped the model in a pipeline that turns its output into levels you can play in a Godot game.
 
-A 2D platformer built with **Godot 4.7** where you **draw your own levels by
-hand**: a sketch (drawn in-game or in a browser) is sent to a QLoRA fine-tuned
-**Qwen2.5-VL** that turns it into a structured JSON level spec, and a
-deterministic converter turns that JSON into a playable Godot scene. Fight
-slimes, collect coins, level up, and walk through the exit door into the next
-level — generated from your own drawing.
+| Hand-drawn sketch (input) | Generated level (output) |
+|:---:|:---:|
+| <img src="report/source/figs/run_sketch.png" width="400" alt="Hand-drawn sketch of a level"> | <img src="report/source/figs/run_1.png" width="400" alt="Playable level generated from the sketch"> |
 
-## Gameplay
+- **Valid JSON for 100 of 100 test sketches**, including 50 in a drawing style held out of training.
+- **About 10% mean character difference** from the reference JSON.
+- **Trained on a single RTX 4090**, with only 3,025 sketches.
 
-- **Move** — `A` / `D` or `←` / `→`
-- **Jump** — `Space` or `W`
-- **Attack** — `J` or `Enter`
+📄 **Full report:** [English](report/Report_EN.pdf) · [Español](ramirezsilva_laffaye_tpf.pdf)
 
-Swing your sword to kill slimes. Touching a slime costs a heart (with brief
-invincibility and knockback). Lose all 3 hearts and the level restarts.
+**Contents:** [Pipeline](#the-pipeline) · [Design decisions](#key-design-decisions) · [Fine-tuning](#fine-tuning) · [Results](#results) · [Reproducing it](#reproducing-it) · [The game](#the-game) · [Repository layout](#repository-layout)
 
-## Features
+## The pipeline
 
-- **Knight player** (`CharacterBody2D`) — run, jump, and a sword attack with a
-  hitbox enabled only during the swing. Idle / walk / jump / attack / hurt /
-  death animations.
-- **Slime enemies** — wander randomly (pick left / idle / right at intervals),
-  turn around at walls, deal contact damage, and play a death animation when
-  killed.
-- **Health & combat** — 3-heart HUD, i-frames with blink, knockback, death and
-  scene respawn. Collision layers separate world / player / enemy so hitboxes
-  only hit the right targets.
-- **Coin level-ups** — enemies drop a coin on death; at 3, 7, 12, 18, ...
-  total coins (each level costs one more) the player levels up: +1 point to
-  every stat (HP, DMG, SPD, JUMP, DASH, GUARD) and +2 to one random stat.
-  Levels persist across the run's levels and are lost on death. Combo swings
-  that visibly sweep behind the character (knight, axeman, soldier, templar)
-  also hit behind.
-- **Run counter & defeat** — the HUD counts how many levels deep the run is;
-  losing all hearts ends the run on the You Lost screen with the level
-  reached. Every 7 levels passed, enemies spawn upgraded 1-3 levels each
-  (rolled per enemy, level shown above their hp bar): +1 hp per level, +1
-  damage every 2nd.
-- **Real TileMapLayer level** — built from a 16×16 `TileSet` sliced from the
-  GrassLand 47-tile sheet, with per-tile collision. Editor-paintable.
+```
+TRAINING
+  procedural levels (JSON) ──► rendered sketches ──► QLoRA fine-tuning of Qwen2.5-VL
+     8 level archetypes          5 styles per level     frozen vision encoder, 4-bit base
 
-## Dataset & fine-tuning pipeline (Advanced Computer Vision)
+INFERENCE
+  hand-drawn sketch ──► fine-tuned VLM ──► JSON ──► repair ──► converter ──► playable scene
+                        └── learned ──┘   └────────── deterministic code ──────────┘
+```
 
-The repo generates its own training data: procedural level specs (JSON) are
-rendered into hand-drawn-style sketches in multiple synthetic "hand styles"
-(same level, different handwriting), giving `(sketch, JSON)` pairs for
-supervised fine-tuning.
+The guiding principle was to **give the model only the part of the problem that needs a model**: interpreting the drawing. Everything that can be computed exactly is left to ordinary code.
 
-These are the exact commands of our training run (on the GPU machine, repo at
-`/home/alumno1/tp-final-vision-avanzada/Templar`):
+## Key design decisions
+
+### A compact target instead of the engine's own format
+
+Godot stores levels as `.tscn` files: long, repetitive, and with the tile map in a binary encoding that a language model cannot produce reliably. We designed a small JSON schema that keeps only what changes between levels, and [`tscn_from_json.py`](tools/tscn_from_json.py) expands it into the full scene, which is about 12 times longer, filling in the terrain and choosing among 47 tile variants for each cell.
+
+### Predict surfaces, not volumes
+
+Before building the dataset, we ran a [feasibility study](docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md) with an off-the-shelf VLM on game screenshots. It led to two changes:
+
+- **The grid size is given to the model, not inferred.** When asked to work out the level's dimensions, the model got them wrong in 3 of 12 levels, which misplaced everything else. Once they were in the prompt, it got them right every time.
+- **Terrain is described by its walkable top edge.** Models located terrain well but struggled to outline the exact filled blocks. A sketch shows where you can step, not how deep the ground goes, so the model now predicts surfaces and the converter fills in the rest.
+
+### Synthetic data with built-in style variety
+
+No dataset of sketches paired with levels existed, so we generated one:
+
+- **Levels** come from [`gen_levels.py`](tools/gen_levels.py), which builds eight archetypes (islands, staircases, pillars, arenas and others) with spacing based on the character's real jump physics.
+- **Sketches** are drawn directly from each JSON by [`render_sketch.py`](tools/render_sketch.py), which randomizes how every element is drawn, along with stroke thickness, wobble and color.
+
+All the versions of a level share the same label, which pushes the model to **read the content and ignore the drawing style**.
+
+| | |
+|:---:|:---:|
+| <img src="report/source/figs/style_a.png" width="400" alt="Level drawn in a scribbled color style"> | <img src="report/source/figs/style_b.png" width="400" alt="Same level drawn in pencil only"> |
+| <img src="report/source/figs/style_c.png" width="400" alt="Same level with triangle enemies"> | <img src="report/source/figs/style_d.png" width="400" alt="Same level in the spiky style held out of training"> |
+
+<p align="center"><em>One level in four styles, all with the same label. The bottom-right style, with spiky enemies, was held out of training to test generalization.</em></p>
+
+### A canonical order for lists
+
+The model writes its answer one token at a time, so the order of enemies, items and terrain becomes part of what it must predict. We always sort them left to right and top to bottom. Otherwise, the model would be penalized for an ordering that the image says nothing about.
+
+### Output that never breaks the game
+
+At inference time, `repair_spec` in [`sketch_server.py`](tools/sketch_server.py) moves out-of-range coordinates back onto the grid, drops malformed entries and fills in a missing start point or doors, so that imperfect predictions still produce a level that loads.
+
+## Fine-tuning
+
+| | |
+|---|---|
+| Base model | Qwen2.5-VL-7B-Instruct |
+| Method | QLoRA: 4-bit base weights, with LoRA adapters on the language model |
+| Vision encoder | Frozen, to preserve its pre-trained representations |
+| Loss | Computed only on the JSON answer |
+| Training data | 3,025 sketches, plus 375 for validation |
+| Hardware | One NVIDIA RTX 4090 (24 GB) |
+| Framework | [ms-swift](https://github.com/modelscope/ms-swift) |
+
+Data is split **by level, not by image**, so different drawings of the same level never end up in both training and validation or test. The `spiky` style is also excluded from training and validation entirely.
+
+## Results
+
+We evaluated 50 sketches from each of two test sets, with deterministic decoding:
+
+| Test set | What it measures | Valid JSON | Exact match | Mean character difference |
+|---|---|:---:|:---:|:---:|
+| `test` | Levels not seen in training | 100% | 0% | 10.4% (97.1 characters) |
+| `test_style` | A drawing style not seen in training | 100% | 0% | 8.9% (83.3 characters) |
+
+The character difference is the Levenshtein distance to the reference JSON, as a percentage of its length.
+
+- **The model learned the format completely.** Every response could be parsed.
+- **It captures the overall structure but makes local errors.** Exact match is a strict test, since one coordinate off by a single tile is enough to fail, and no prediction passed it.
+- **It coped with an unseen drawing style.** The error was comparable to that on new levels, which suggests that training on many styles worked.
+
+**Limitations and next steps.** Compute time was the main constraint: we generated 200,000 sketches but could only train on about 3,000, so the first step is to train on the full set. The evaluation is also small, and it measures text difference rather than how well each object is placed. We have not yet measured how much of its general ability the model lost by specializing.
+
+## Reproducing it
+
+The data and serving scripts need Python 3 and Pillow. Fine-tuning and serving also need [ms-swift](https://github.com/modelscope/ms-swift), bitsandbytes and a GPU.
+
+**1. Build the dataset.** This produces 1,000 levels in 5 styles each, and the split used for training:
 
 ```bash
-# 1. Dataset: 1000 procedural level specs x 5 hand styles each
-#    -> dataset/levels/*.json + dataset/sketches/*.png + sketch_pairs.jsonl
 python3 tools/build_full_dataset.py --n 1000 --variants 5
-#    Re-render with the per-image style manifest (same seed -> identical
-#    sketches; the manifest records which hand style each image uses).
 python3 tools/render_sketch.py batch --src dataset/levels --out dataset/sketches \
     --variants 5 --style-manifest dataset/sketch_styles.json
-
-# 2. Chat-format SFT splits, split BY LEVEL so no level leaks across splits,
-#    with the "spiky" hand style held out of training entirely:
-#    -> 3025 train / 375 val / 500 test / 1100 test_style sketches
 python3 tools/make_sft_data.py --data dataset --out dataset/sft --holdout-style spiky
+```
 
-# 3. QLoRA fine-tune (frozen vision encoder, 4-bit NF4 base, LoRA adapters on
-#    the language model) on a single RTX 4090 24GB. Full hyperparameters are
-#    recorded in the checkpoint's args.json by ms-swift.
+The second command re-renders the same sketches and records the style of each one, which the third needs in order to hold a style out.
+
+**2. Fine-tune:**
+
+```bash
 swift sft --model Qwen/Qwen2.5-VL-7B-Instruct --train_type lora \
     --quant_method bnb --quant_bits 4 --freeze_vit true \
     --dataset dataset/sft/train.jsonl --val_dataset dataset/sft/val.jsonl
+```
 
-# 4. Serve the fine-tuned checkpoint (OpenAI-compatible, port 8000)
+**3. Serve the model and evaluate it:**
+
+```bash
 swift deploy --adapters output/<run-dir>/checkpoint-<N>
 
-# 5. Score it on the first 50 sketches of each test split
-#    (model name = the id shown by `swift deploy` / GET /v1/models)
 python3 tools/eval_vlm.py --data dataset/sft/test.jsonl       --vlm-model <served-name> --limit 50
 python3 tools/eval_vlm.py --data dataset/sft/test_style.jsonl --vlm-model <served-name> --limit 50
 ```
 
-Generated levels have a varied-height ground with jumpable water holes plus
-floating platforms, enemies, coins/chests and an exit door — no decorative
-props (added downstream by the converter). `dataset/` is git-ignored and fully
-reproducible from the seed. See [`tools/README.md`](tools/README.md) for the
-full pipeline.
-
-**Results**: fine-tuned on the 3025 training sketches, the model returns valid
-JSON for 100% of the 50 evaluated sketches in both test splits — unseen levels
-(`test`) and the held-out spiky drawing style (`test_style`) — with a mean
-character-level (Levenshtein) distance to the reference spec of 10.4% and 8.9%
-of the target length respectively, and no exact matches. An earlier
-screenshot→JSON feasibility spike is documented in
-[`docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md`](docs/superpowers/specs/2026-06-28-vlm-screenshot-spike-findings.md).
-
-## Play modes
-
-- **Story** — the scheduled campaign: `scenes/story_NN_<biome>.tscn`
-  (`tools/gen_story.py`), one level per biome, exit doors chaining in order.
-- **Inference** — draw the level *in the game*: a canvas scene with the
-  legend-colored palette the VLM was trained on (pen / rect / circle tools,
-  outline or filled) plus a biome picker. Build sends the PNG to the sketch
-  server, and the generated level plays immediately. While you play it, the
-  game asks the server in the background for a **follow-up level** — the same
-  sketch re-run at temperature 0.8 — and appends it to the playlist, so the
-  exit door drops you into a fresh variation. Follow-ups tour every biome
-  before any repeats (each cycle starts from a random one) and each level
-  gains extra enemies, so the endless run keeps getting harder.
-
-## Sketch → level, live
-
-The authoring loop is wired end to end: draw a level (in-game Inference mode,
-or on any browser/tablet), and it becomes playable in the running game.
+**Run the tests** (needs `pytest`):
 
 ```bash
-# 1. on the GPU machine: serve the fine-tuned Qwen2.5-VL (see step 4 above)
-swift deploy --adapters output/<run-dir>/checkpoint-<N>
-# 2. on the game machine: start the sketch server pointing at it
-#    (model name auto-detected from the endpoint; omit --vlm-url if local)
+python3 -m pytest tools/
+```
+
+[`tools/README.md`](tools/README.md) documents every script in detail. The dataset and test results are also on [Google Drive](https://drive.google.com/drive/u/2/folders/1IH0BsKiXBXpeXbz2HgDPoz847xfoZ8MQ).
+
+## The game
+
+The game is where the model gets used: a 2D roguelike platformer built in **Godot 4.7**, with combat, upgrades and seven visual themes.
+
+- **Inference mode:** draw a level on the built-in canvas and play it. Meanwhile, the model re-reads your sketch with some randomness (temperature 0.8) to prepare the next level, in a new theme and with more enemies, so one drawing is enough to keep playing.
+- **Story mode:** a fixed campaign of seven levels that needs no model.
+
+| | | |
+|:---:|:---:|:---:|
+| <img src="report/source/figs/run_4.png" width="260" alt="Desert level"> | <img src="report/source/figs/run_5.png" width="260" alt="Snow level"> | <img src="report/source/figs/run_7.png" width="260" alt="Factory level"> |
+
+<p align="center"><em>Follow-up levels generated from the sketch at the top of this page.</em></p>
+
+**To play:** open the project in Godot 4.7 and press **F5**. For inference mode, also start the sketch server and point it at the machine serving the model:
+
+```bash
 python3 tools/sketch_server.py --vlm-url http://<gpu-machine-ip>:8000/v1
-# 3. in the game: main menu -> Inference -> draw -> Build level
-#    (or open http://<game-pc-ip>:8080 in a browser and draw there)
 ```
 
-`tools/sketch_server.py` turns sketches into levels: each submission is saved
-to `dataset/inbox/`, sent to the VLM with the same `SFT_PROMPT` the model was
-trained on, the predicted JSON is repaired, and a playable
-`scenes/<mode>_NNN.tscn` is written. Endpoints: `/sketch` (browser Community
-drops), `/create` + `/order` (browser Create playlists), `/infer` (in-game
-Inference mode) and `/followup` (background next-level generation). The biome
-is picked by the user — **GrassLand, Desert, SnowLand, Dungeon, Cave, Factory
-or Stronghold** (`BIOMES` in `tools/tscn_from_json.py`) — and applied after
-the VLM, so one model serves every biome. A **Community** chip appears on the
-game's main menu whenever browser-submitted levels exist — newest first, exit
-doors chaining to older ones. Every submitted sketch is kept (failures
-included) as future training data, and each Inference run also gets a
-self-contained record in `dataset/runs/<first-level>/`: the original sketch
-plus, per inference (first level and follow-ups, in play order), its spec and
-a whole-level render the game captures as the level starts playing. Design:
-[`docs/superpowers/specs/2026-07-05-sketch-input-design.md`](docs/superpowers/specs/2026-07-05-sketch-input-design.md),
-[`docs/superpowers/specs/2026-07-07-inference-mode-design.md`](docs/superpowers/specs/2026-07-07-inference-mode-design.md).
+The server also has a drawing page for browsers and tablets, at `http://<game-pc-ip>:8080`.
 
-## Project layout
+**Controls:** move with `A`/`D` or the arrow keys, jump with `Space` or `W`, attack with `J` or `Enter`, dash with `K` or `Shift`, block with `L`, and interact with `S` or `↓`.
 
-```
-scenes/
-  menu.tscn             Main menu (Story / Inference / Community)
-  sketch.tscn           In-game drawing canvas (Inference mode)
-  story_NN_*.tscn       Story campaign levels (tools/gen_story.py)
-  player.tscn           Knight + camera + HUD
-  enemy.tscn            Slime
-scripts/                Player, enemies, menu, sketch canvas, game flow
-assets/
-  characters/           Tiny RPG Character Asset Pack
-  environment/          Multi Platformer Tileset
-  items/                Coins / chests spritesheet + extracted sprites
-  abilities/            Ability icons pack
-tools/                  Dataset generation, JSON->tscn converter, sketch
-                        server, and VLM eval (see tools/README.md)
-docs/                   Level format, tileset, design specs, and spike findings
-```
+## Repository layout
 
-## Running
+| Path | Contents |
+|---|---|
+| `tools/` | The machine learning pipeline: data generation, rendering, evaluation, conversion and serving, with tests |
+| `docs/` | Level format, design documents and the feasibility study |
+| `report/` | Report in English, with its LaTeX source |
+| `scenes/`, `scripts/`, `assets/` | The Godot game |
 
-Open the project in Godot 4.7 and press **F5** (`scenes/menu.tscn` is the main
-scene). Story mode works offline; Inference mode needs the sketch server and a
-served VLM checkpoint (see above).
+## Authors
+
+Manuel Ramírez Silva and Felipe Laffaye. Final project for *Advanced Computer Vision*, Universidad de San Andrés, 2026.
 
 ## Credits
 

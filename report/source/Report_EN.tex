@@ -1,0 +1,231 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figs/}}
+\hyphenation{Tem-plar}
+\lstset{basicstyle=\ttfamily\scriptsize,frame=single,numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=4pt,showstringspaces=false,columns=fullflexible,keepspaces=true,
+  backgroundcolor=\color{gray!6},stringstyle=\color{blue!70!black},morestring=[b]",
+  xleftmargin=10pt,xrightmargin=3pt,abovecaptionskip=0pt,belowcaptionskip=6pt}
+\renewcommand{\lstlistingname}{Listing}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\capstrut}{\rule[-8pt]{0pt}{8pt}}
+\begin{document}
+
+\title{Templar: Combining a Fine-Tuned VLM and Procedural Generation to Design Levels from Sketches}
+
+\author{\IEEEauthorblockN{Manuel Ram\'irez Silva}
+\IEEEauthorblockA{\textit{Department of Engineering}\\
+\textit{Universidad de San Andr\'es}\\
+Buenos Aires, Argentina\\
+mramirezsilva@udesa.edu.ar}
+\and
+\IEEEauthorblockN{Felipe Laffaye}
+\IEEEauthorblockA{\textit{Department of Engineering}\\
+\textit{Universidad de San Andr\'es}\\
+Buenos Aires, Argentina\\
+flaffaye@udesa.edu.ar}}
+
+\maketitle
+
+\begin{abstract}
+We present Templar, a 2D platformer whose levels are generated from sketches hand-drawn by the player. Using QLoRA, we fine-tuned a vision-language model (Qwen2.5-VL, with 7 billion parameters) to return levels represented as JSON from sketches. To do this, we generated a synthetic dataset of sketch--JSON pairs. The evaluation covers two axes of generalization (unseen levels and an unseen drawing style). The model produces valid JSON in all test cases and, although it achieves no exact matches with the reference JSON, the mean character difference between the JSON returned by Qwen and that of the actual level is around ten percent of the length of the JSON.
+
+The \href{https://github.com/ManuelRamirezSilva/Templar}{\underline{GitHub repository}} contains all the code for this work, and the \href{https://drive.google.com/drive/u/2/folders/1IH0BsKiXBXpeXbz2HgDPoz847xfoZ8MQ}{\underline{Drive folder}} contains the training dataset and the test results.
+\end{abstract}
+
+\begin{IEEEkeywords}
+vision-language models, QLoRA, parameter-efficient fine-tuning, procedural content generation, video games, Godot
+\end{IEEEkeywords}
+
+\section{Introduction and theoretical background}
+In this work we present Templar, a 2D \textit{platformer} developed in Godot in which the player draws a sketch of a level by hand and the game turns it into a playable level. To do this, we fine-tuned a vision-language model that receives the sketch and produces a structured description of the level in JSON format. A deterministic program then converts that JSON into a Godot scene (a \code{.tscn} file).
+
+No training data existed for this task, so the work is organized into two stages: building a synthetic dataset of (sketch, JSON) pairs, and \textit{fine-tuning} a VLM on that dataset.
+
+\subsection{Vision-language models}
+A vision-language model processes images and text jointly. The line of work that gave rise to modern VLMs starts from learning visual representations with natural language supervision, instead of closed sets of class labels \cite{clip}, and evolved toward generative architectures: a visual encoder that transforms the image into a sequence of vectors, and a language model that attends to those vectors and generates the response token by token.
+
+In this work we used the 7-billion-parameter version of Qwen2.5-VL \cite{qwen}, chosen for its performance on spatial and diagram-reading tasks, its handling of dynamic image resolution, and its open nature, which allows it to be fine-tuned locally with the method described in the next section.
+
+\subsection{QLoRA}
+Fine-tuning all the parameters of a model with billions of parameters is costly in memory and computation, and tends to degrade the knowledge acquired during pre-training. LoRA \cite{lora} avoids both problems by freezing the pre-trained weights and parameterizing their update as a low-rank product: for a weight matrix $W\in\mathbb{R}^{m\times n}$, instead of learning a full update $\Delta W$, two matrices $W_{up}\in\mathbb{R}^{m\times r}$ and $W_{dw}\in\mathbb{R}^{r\times n}$ are learned, with rank $r\ll\min(m,n)$, and the layer computes $y=Wx+W_{up}W_{dw}x$. Since $W_{up}$ is initialized to zero and $W_{dw}$ with Gaussian noise, fine-tuning starts from a model identical to the pre-trained one, and the trainable parameters per adapted matrix drop from $m\cdot n$ to $r(m+n)$, several orders of magnitude fewer.
+
+QLoRA \cite{qlora} further reduces the memory taken up by the frozen weights by quantizing them to 4 bits, and adds double quantization (quantizing the quantization constants themselves) and paged optimizers to absorb memory peaks. The adapters are kept in 16-bit precision: in each forward pass the base weights are dequantized on the fly, and the gradients update only the low-rank matrices. Fig.~\ref{f:qlora} outlines the difference between the two methods. Together, this allowed us to fine-tune the 7-billion-parameter Qwen-VL on a single NVIDIA RTX 4090 with 24~GB of VRAM.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.97\linewidth]{qlora}
+\caption{Comparison between LoRA and QLoRA. During fine-tuning (top), both freeze the base weights $W$ and train only the low-rank matrices $W_{up}$ (initialized to zero) and $W_{dw}$; in QLoRA, $W$ is stored quantized to 4 bits and dequantized on the fly in each pass. At inference (bottom), the adapters are merged with the base weights in 16 bits, with optional quantization afterwards.}
+\label{f:qlora}
+\end{figure}
+
+\subsection{The game Templar}
+Templar is a \textit{platformer roguelike}: the player goes through levels with spatial challenges and enemies, a run has no fixed length (there is always a next level, harder than the previous one), and accumulated upgrades are lost upon defeat. The character can move, jump, and attack, and has a quick burst of speed (\textit{dash}) and an additional mid-air jump. They collect coins and open chests, each of which offers a choice of one of three upgrades that last for the rest of the run (damage, health, speed, or an extra jump, for example).
+
+There are two game modes. In story mode, the player goes through a fixed campaign of seven levels. In inference mode, the first level is built from the player's sketch, and the following ones are generated automatically with increasing difficulty.
+
+\section{Methodology}
+\subsection{Representing levels as JSON}\label{s:json}
+Godot stores scenes in \code{.tscn} files, a verbose text format with metadata, resource identifiers, and a binary encoding of the tile map. Generating that format directly would force the model to reproduce repetitive text that does not depend on the sketch, with a high probability of syntax errors that would invalidate the scene. Moreover, the binary encoding of the tiles is not something a language model can produce reliably. We therefore opted for an intermediate representation: a compact JSON that describes only what changes from one level to another, which a deterministic program converts to \code{.tscn} (Section~\ref{s:conv}).
+
+\begin{lstlisting}[float=!t,caption={{Example of the JSON specification of a level.\protect\capstrut}},label=l:json]
+{
+ "name": "level042",
+ "biome": "GrassLand",
+ "width_tiles": 34, "height_tiles": 19,
+ "has_water": true, "waterline_row": 18,
+ "player_spawn": {"col": 0, "row": 13},
+ "terrain_shapes": [
+  {"type": "ground", "row": 14,
+   "col_start": 0, "col_end": 5},
+  {"type": "platform", "row": 8,
+   "col_start": 6, "col_end": 9}],
+ "items": [
+  {"type": "chest", "col": 6, "row": 7}],
+ "enemies": [{"col": 12, "row": 18}],
+ "save_door": {"col": 0, "row": 12,
+  "target_scene": ""},
+ "exit_door": {"col": 33, "row": 8,
+  "target_scene": ""}
+}
+\end{lstlisting}
+
+The level is a grid of tiles. A tile is the elementary square cell from which the scenery is composed, measuring $16\times16$ pixels in Templar. The origin of the grid is in the top-left corner, and all coordinates are expressed in tile units. The JSON includes the dimensions (\code{width\_tiles}, \code{height\_tiles}), the presence and row of a deadly body of water at the bottom (\code{has\_water}, \code{waterline\_row}), the starting point, the lists of terrain, items, and enemies, and the two doors (start and exit). Listing~\ref{l:json} shows an example.
+
+The most delicate point in the design of this JSON structure is the representation of the terrain. A first version described each mass of terrain as a filled rectangle, with start and end rows and columns. That representation forces the model to predict all four edges of each block, including the bottom edge, which the sketch often does not even show: a drawing indicates where one can step, not how much material lies beneath. We therefore moved to a surface representation in which each shape carries only its walkable top edge (row and column range). \code{ground} shapes describe ground resting on the bottom of the level, so they serve for floors, columns, and cliffs; \code{platform} shapes describe floating ledges. The model predicts only that surface profile; reconstructing the solid volume is left to the converter (Section~\ref{s:conv}).
+
+One additional detail of the representation, which matters only for training, is the order of the elements within the lists. The model generates the JSON autoregressively, one token after another, so the order in which enemies, items, or terrain shapes are listed is part of what it has to predict. If that order were arbitrary, the model would be forced to fit a permutation that does not depend on the image, which injects noise into the loss function without any visual signal to justify it. To avoid this, we sort the three lists canonically (left to right and top to bottom) before writing each level.
+
+\subsection{Level generation}
+The levels are generated procedurally with a script (\code{gen\_levels.py}) rather than with a language model. Thousands of reproducible levels were needed, and the difficult parts of the problem (exact coordinates on the grid, adherence to a fixed schema, spacing consistent with the jump physics) are the ones that a program solves reliably, at no cost per generation and with bit-for-bit reproducibility given a fixed seed. Each level uses a 16:9 aspect ratio, that of the canvas on which the user draws, so that the training geometry matches that of real use.
+
+Since we do not know in advance which structures the user will draw, the dataset must cover a wide variety. We defined eight level archetypes, each with its own construction logic:
+\begin{itemize}
+\item \code{islands}: a base floor with jumpable water gaps and a dense field of short platforms.
+\item \code{long\_platforms}: a few long platforms at very different heights, with large gaps between them.
+\item \code{combat\_arena}: a solid floor without water, few or no platforms, and many enemies.
+\item \code{vertical\_climb}: platforms stacked in a zigzag, to be climbed to an exit at the top.
+\item \code{pillars}: tall, narrow columns of ground with gaps between them.
+\item \code{staircase}: a continuous staircase that goes up or down.
+\item \code{plateaus}: wide plateaus at different heights; adjacent ones form cliffs, and the gaps form pits.
+\item \code{sparse\_open}: an almost empty level, with a floor, one or two platforms, and very few entities.
+\end{itemize}
+These eight archetypes do not cover the entire domain of possible sketches, and expanding them remains a pending improvement.
+
+The generator builds the terrain without overlaps and places the entities on the walkable surfaces. The player and the enemies are not placed in the surface cell itself but in the free cell immediately above it, so that no entity appears embedded in the terrain or collides with it when instantiated. Spacing is bounded using the character's actual jump physics: from its speed, gravity, and jump velocity we derive a maximum horizontal reach and a maximum height, which are used as soft bounds. We do not require each level to be beatable (that is, that there be a sequence of moves leading from the start to the exit), because the goal is for the model to learn to read sketches, and a player's sketch might not be beatable.
+
+\subsection{Sketch rendering}
+A second script (\code{render\_sketch.py}) produces, for each level, the sketch image that serves as training input. We ruled out stylizing screenshots with diffusion models (Stable Diffusion with ControlNet) because of their computational cost. The sketch is rendered directly from the JSON with the \code{ImageDraw} module of \code{Pillow}, at the level of abstraction at which a human would draw: for example, the ground as a line with shading, platforms as boxes, the start as a mark, and enemies, coins, and chests as simple icons, with deliberately irregular strokes.
+
+On top of this we introduced a style bank. To render each sketch, a style is sampled first, which defines the glyph for each type of element (an enemy can be, for example, a circle with eyes, a spiky scribble, a triangle, or a zigzag). The style also covers the thickness and wobble of the stroke, the number of pencil passes, and whether or not color is used. The content is fixed by the JSON and does not change between styles: rendering the same level with different seeds produces the same content in different styles (Fig.~\ref{f:styles}). This diversity serves two purposes. On the one hand, it better covers the domain of possible human drawings. On the other, since all the variants of a level share the same JSON label, it provides the supervision signal that pushes the model toward reading the content in a way that is invariant to drawing style.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.485\linewidth]{style_a}\hfill\includegraphics[width=0.485\linewidth]{style_b}\\[2pt]
+\includegraphics[width=0.485\linewidth]{style_c}\hfill\includegraphics[width=0.485\linewidth]{style_d}
+\caption{The same level rendered in four styles from the bank: the glyphs for enemies (scribble, eyes, triangle, spikes), coins, and the starting point change, as do the thickness and wobble of the stroke and the use of color (top right, a pencil-only style). Bottom right, the \code{spiky} style, reserved entirely for evaluation (Section~\ref{s:data}). The JSON label is identical in all four.}
+\label{f:styles}
+\end{figure}
+
+\subsection{Fine-tuning the VLM}
+Qwen2.5-VL was fine-tuned with QLoRA using the ms-swift training tool: the visual encoder is kept frozen to preserve the visual representation from pre-training, and the low-rank adapters are applied to the language model, with the base weights quantized to 4 bits. The full dataset contains 200,000 sketches (40,000 levels, each in 5 styles). However, the available compute time was not enough to train on that total, so training was carried out on a subset of around 3000 sketches.
+
+\subsection{Converting the JSON into a playable level}\label{s:conv}
+The script \code{tscn\_from\_json.py} converts the JSON into a \code{.tscn} file by means of a deterministic function. The first step reconstructs the solid volume from the surface profile: each \code{ground} shape is filled downward, from its row to the row immediately above the waterline, and each \code{platform} is filled with a slab two rows thick. A 47-tile autotiling scheme is then applied to the resulting solid cells, choosing the edge, corner, or fill tile for each cell depending on which neighbors are occupied, and the result is encoded in the binary tile map representation that Godot expects. These are the operations that a language model cannot produce reliably, and the reason why the model emits only the compact JSON.
+
+The converter also instantiates the player, the enemies, the items, and the two doors. In addition, it handles the game's seven biomes: it selects the terrain, background, prop, and door art, as well as the set of enemies, for each one. The biome is not predicted by the model; it is chosen by the user or the game and applied after the prediction, so that a single model serves all biomes.
+
+\section{Dataset}\label{s:data}
+The dataset is built with a three-step pipeline orchestrated by \code{build\_full\_dataset.py}. First, the JSON specifications of the levels are generated. Then, the requested style variants are rendered for each one. Finally, a JSONL index is written that associates each sketch with its JSON. Since all the variants of a level share the same label, the index points from each sketch to the level's single JSON, without duplicating it.
+
+A final script, \code{make\_sft\_data.py}, assembles the examples in the chat format that ms-swift expects: the sketch image and a fixed instruction (which explains the task of returning the level's JSON in the specified format) make up the user's turn, while the level's JSON is the assistant's turn. The loss is masked to the assistant's turn, so that the model is optimized only for producing the JSON.
+
+The training, validation, and test splits are made by level, not by image. If the model saw the same level during both training and evaluation, there would be data leakage and the performance measure would be optimistic. In addition, we held out one drawing style entirely, identified as \code{spiky} (enemies drawn as spikes; Fig.~\ref{f:styles}, bottom right). That is, no sketch in that style is used in training or validation. These two exclusions give rise to the two test sets: \code{test.jsonl} contains sketches of levels not seen during training, while \code{test\_style.jsonl} contains sketches of levels drawn in the \code{spiky} style.
+
+The two axes are not isolated from each other: the first set may contain sketches in the \code{spiky} style, and the second may contain unseen levels. The second set tests whether multi-style augmentation achieved a reading of the content that is invariant to style.
+
+\section{Evaluation and results}
+The evaluation has two parts: a quantitative one on the test sets, and the recording of a complete run in inference mode. Training and quantitative evaluation were run on the laboratory computers.
+
+\subsection{Evaluation protocol for the fine-tuned model}
+The fine-tuned model is served behind an endpoint compatible with the OpenAI API (\code{swift deploy} or vLLM) and evaluated with \code{eval\_vlm.py}, which sends each test sketch with the same instruction and the same order (image first) as in training, using deterministic decoding (temperature 0). Since the learning target is a single JSON string, the metrics are defined on that string. The first thing we measure is the percentage of the VLM's responses that can actually be parsed as valid JSON. The second is the percentage of responses that exactly match the original level's JSON. The third is the mean Levenshtein edit distance in characters: that is, by how many characters the JSONs returned by the VLM differ on average from the original ones, normalized by the length of the JSON.
+
+\subsection{Quantitative results}
+Table~\ref{t:res} summarizes the results. All 100 of the model's responses are parseable JSON, but none exactly matches the original. For these cases without an exact match, the mean difference is 97.1 characters (10.4\% of the target length) on unseen levels and 83.3 characters (8.9\%) on the \code{spiky} style. Exact match is a demanding standard: a single coordinate off by one tile rules out an otherwise correct prediction. The fact that the mean difference is around ten percent of the target length indicates that the model reproduces the general structure of the level and makes mistakes in local details. Performance on the \code{spiky} style, never seen during training, is comparable to that on new levels, which suggests that multi-style augmentation induced the style-invariant reading we were aiming for.
+
+\begin{table}[!t]
+\centering
+\caption{Results of \code{eval\_vlm.py} on the two test sets (50 sketches each). The character difference (mean Levenshtein distance, absolute and as a percentage of the target length) is computed over the cases without an exact match.}
+\label{t:res}
+\begin{tabular}{lccc}
+\toprule
+Set & Exact match & Mean diff. (chars) & Mean diff. (\%)\\
+\midrule
+\code{test} & 0\% & 97.1 & 10.4\%\\
+\code{test\_style} & 0\% & 83.3 & 8.9\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{A complete run in inference mode}\label{s:run}
+Finally, we recorded a complete run in inference mode (Section~\ref{s:game}), which exercises the whole system. Fig.~\ref{f:run} shows the sketch, drawn on the game's built-in canvas, and the seven levels it produced (screenshots in \code{dataset/run/}): the initial inference with deterministic decoding and six continuations sampled at temperature 0.8, each in a different biome.
+
+\begin{figure}[!t]
+\centering
+\newcommand{\rw}{0.485\linewidth}
+\includegraphics[width=\rw]{run_sketch}\hfill\includegraphics[width=\rw]{run_1}\\[2pt]
+\includegraphics[width=\rw]{run_2}\hfill\includegraphics[width=\rw]{run_3}\\[2pt]
+\includegraphics[width=\rw]{run_4}\hfill\includegraphics[width=\rw]{run_5}\\[2pt]
+\includegraphics[width=\rw]{run_6}\hfill\includegraphics[width=\rw]{run_7}
+\caption{A complete run in inference mode. Top left, the sketch drawn on the game's canvas; to its right, the level from the initial inference (GrassLand biome, deterministic decoding). The remaining six levels (in reading order: Cave, Stronghold, Desert, SnowLand, Dungeon, and Factory) are continuations generated in the background from the same sketch, sampled at temperature 0.8 and each in a biome not yet played.}
+\label{f:run}
+\end{figure}
+
+The first level is faithful to the sketch: each platform appears with its coin; the enemy, the chest, and the exit door land on the correct platforms; and horizontal positions are respected. The built-in canvas has the training resolution ($1024\times576$ pixels) and the exact palette of the legend, so the input follows the conventions with which the model was trained.
+
+The continuations illustrate the effect of the sampling temperature. At temperature 0, the most likely token is taken at each step, and the same sketch always produces the same JSON. At temperature 0.8, the distribution over the next token is rescaled and sampled from: each query returns a different interpretation of the same drawing, without compromising the syntax (all six responses produced playable scenes). The overall structure of the sketch is preserved in all seven samples. The additional enemies that appear along the chain come from the difficulty ramp we implemented, which adds enemies according to the number of levels already completed. The figure also shows the effect of applying the biome after the prediction: all seven levels come from the same model and the same drawing. The remaining imperfections, such as the impoverished reading of the column in several samples, originate in the model, and can be expected to diminish when training with more data (Section~\ref{s:conc}).
+
+\section{Integration into the game}\label{s:game}
+The running system involves three processes: the model served behind an endpoint compatible with the OpenAI API, an intermediate sketch server, and the game in Godot.
+
+\subsection{The sketch server}
+The \code{sketch\_server.py} server connects the game to the model. The call to the model, the repair of the JSON, and the conversion to \code{.tscn} already exist on the Python side, so they are not duplicated in the game's code. It exposes four operations:
+\begin{itemize}
+\item \code{/sketch}: a drawing submitted from a browser (for example, a tablet on the same network);
+\item \code{/create} and \code{/order}: several levels drawn and arranged into a playlist;
+\item \code{/infer}: the drawing from the game's built-in canvas;
+\item \code{/followup}: the continuation generated in the background.
+\end{itemize}
+
+They all share the same path. The sketch received is first saved in \code{dataset/inbox/}, even if the next step fails: every real human drawing is future training data. The model is called with the exact training instruction (\code{SFT\_PROMPT}, with the dimensions filled in) and the image before the instruction. The response goes through a repair stage (\code{repair\_spec}) that enforces the invariants on which the converter and the game depend: it sets the name, biome, and dimensions, clips coordinates that fall outside the grid, discards malformed entries, and fills in the starting point and doors with defaults, so that the game always receives a valid scene even if the model's output contains errors. Finally, \code{build\_tscn} writes the scene to \code{scenes/}, from where the game loads it.
+
+\subsection{Inference mode}
+Inference mode integrates the drawing canvas into the game: a scene (\code{scenes/sketch.tscn}) with a canvas of $1024\times576$ pixels (the resolution of the training sketches), the exact palette of the legend (black for terrain, green for the start, red for enemies, gold for coins, brown for chests, blue for the exit and water), pencil, eraser, undo, variable thickness, and a biome selector. When the level is built, the canvas is captured as a PNG and sent to \code{/infer}, and the resulting level is played immediately.
+
+\subsection{Background continuations}
+While the player is on the last level of the list and that level comes from inference mode, the game sends a request to \code{/followup} in the background. The server queries the model again on the same sketch with temperature 0.8 (Section~\ref{s:run}) and in the next biome: the game goes through the biomes not yet played before allowing repeats, as in Fig.~\ref{f:run}. Each continuation also receives additional enemies according to the number of levels completed, a difficulty ramp for endless play. The resulting level is added to the list, and the exit door of the current level is linked to it; entering that level triggers the generation of the next one, so that a single drawing is enough to play indefinitely. If the player reaches the door before the generation finishes, the door does nothing until the level is ready.
+
+\section{Conclusions and future work}\label{s:conc}
+We built a complete \textit{platformer} that turns hand-drawn sketches into playable levels. At the heart of this conversion is the Qwen2.5-VL model, which we fine-tuned with QLoRA on a dataset that we also built ourselves.
+
+The design principle was to give the model only the part of the problem that only a model can solve (interpreting the sketch) and to delegate the rest to deterministic code: terrain filling, autotiling, binary encoding, the choice of biome, and the repair of the outputs. The complete run in Section~\ref{s:run} shows the end-to-end loop on a real human drawing.
+
+The limitations of the system set the direction for future work. The main one was compute time: of the 200,000 sketches generated, we trained on about 3000, and the first step is to train on the full dataset, which provides more levels and more style variants per level. The results in Table~\ref{t:res} suggest that there is room for improvement, because the model reproduces the structure of the levels but still makes local errors. On the data side, the way forward is to expand the bank of styles and level archetypes, and to retrain with the real sketches accumulated in \code{dataset/inbox/}.
+
+On the game side, the next step is to add new mechanics and level elements (moving platforms, traps, keys, bosses). Thanks to the architecture of the pipeline, adding an element comes down to extending the JSON schema, assigning it a glyph in the legend, regenerating the dataset, and retraining.
+
+Finally, an experiment on catastrophic forgetting remains to be done: comparing the base model and the fine-tuned one on generic vision-language tasks, such as image captioning or a standard VLM benchmark. QLoRA should mitigate the phenomenon, because the base weights remain frozen and what is learned lives in the adapters; however, our training objective is narrow (a single instruction and a single output format), and that condition tends to accentuate specialization. Quantifying it would tell us whether the fine-tuned model is still a general-purpose VLM that also reads sketches, and whether a single base model with interchangeable adapters would be enough to serve several tasks.
+
+\begin{thebibliography}{1}
+\bibitem{clip} A. Radford, J. W. Kim, C. Hallacy, A. Ramesh, G. Goh, S. Agarwal, G. Sastry, A. Askell, P. Mishkin, J. Clark, G. Krueger, and I. Sutskever. Learning Transferable Visual Models From Natural Language Supervision. In \textit{International Conference on Machine Learning (ICML)}, 2021.
+\bibitem{qwen} S. Bai et al. (Qwen Team). Qwen2.5-VL Technical Report. \textit{arXiv preprint arXiv:2502.13923}, 2025.
+\bibitem{lora} E. J. Hu, Y. Shen, P. Wallis, Z. Allen-Zhu, Y. Li, S. Wang, L. Wang, and W. Chen. LoRA: Low-Rank Adaptation of Large Language Models. \textit{arXiv preprint arXiv:2106.09685}, 2021.
+\bibitem{qlora} T. Dettmers, A. Pagnoni, A. Holtzman, and L. Zettlemoyer. QLoRA: Efficient Finetuning of Quantized LLMs. In \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 2023.
+\end{thebibliography}
+\end{document}
