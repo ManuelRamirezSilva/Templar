@@ -16,9 +16,7 @@ Templar teaches a vision-language model to **read hand-drawn sketches of platfor
 - **About 10% mean character difference** from the reference JSON.
 - **Trained on a single RTX 4090**, with only 3,025 sketches.
 
-📄 **Full report:** [English](report/Report_EN.pdf) · [Español](ramirezsilva_laffaye_tpf.pdf)
-
-**Contents:** [Pipeline](#the-pipeline) · [Design decisions](#key-design-decisions) · [Fine-tuning](#fine-tuning) · [Results](#results) · [Reproducing it](#reproducing-it) · [The game](#the-game) · [Repository layout](#repository-layout)
+**Full report:** [Original Spanish](ramirezsilva_laffaye_tpf.pdf) · [Translated to English](report/Report_EN.pdf)
 
 ## The pipeline
 
